@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Satyam Agro Tech - Empowering Farmers with AI</title>
+<!-- Tailwind CSS -->
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<!-- Google Fonts: Plus Jakarta Sans -->
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,200..800;1,200..800&amp;display=swap" rel="stylesheet"/>
+<!-- FontAwesome for Icons -->
+<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet"/>
+<script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              primary: '#1B4332',
+              bg: '#FBF9F4',
+              accent: '#D4742C',
+              text: '#111827',
+              textMuted: '#4B5563',
+            }
+          },
+          borderRadius: {
+            'xl': '1rem',
+            '2xl': '1.5rem',
+          }
+        }
+      }
+    }
+  </script>
+<style data-purpose="base-styles">
+    body {
+      background-color: theme('colors.brand.bg');
+      color: theme('colors.brand.text');
+    }
+    .btn-primary {
+      background-color: theme('colors.brand.primary');
+      color: white;
+      transition: background-color 0.2s ease;
+    }
+    .btn-primary:hover {
+      background-color: #143527;
+    }
+    .btn-outline {
+      border: 1px solid theme('colors.brand.primary');
+      color: theme('colors.brand.primary');
+      transition: all 0.2s ease;
+    }
+    .btn-outline:hover {
+      background-color: theme('colors.brand.primary');
+      color: white;
+    }
+  </style>
+<style>
+    /* Custom scrollbar hiding for gallery */
+    .hide-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .hide-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    
+    @keyframes scroll {
+      0% { transform: translateX(0); }
+      100% { transform: translateX(-50%); }
+    }
+    .animate-scroll-gallery {
+      animation: scroll 30s linear infinite;
+    }
+  </style>
+</head>
+<body class="antialiased">
+<!-- BEGIN: MainHeader -->
+<header class="fixed w-full z-50 bg-white/90 backdrop-blur-md border-b border-gray-200">
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+<div class="flex justify-between items-center h-20">
+<!-- Logo -->
+<div class="flex-shrink-0 flex items-center">
+<a class="text-2xl font-bold text-brand-primary tracking-tight" href="#">Satyam<span class="text-gray-900">AgroTech</span></a>
+</div>
+<!-- Navigation -->
+<nav class="hidden md:flex space-x-8">
+<a class="text-sm font-medium text-gray-900 hover:text-brand-primary" href="#">Home</a>
+<a class="text-sm font-medium text-gray-500 hover:text-brand-primary" href="#">Solutions</a>
+<a class="text-sm font-medium text-gray-500 hover:text-brand-primary" href="#">AI Features</a>
+<a class="text-sm font-medium text-gray-500 hover:text-brand-primary" href="#">Impact</a>
+<a class="text-sm font-medium text-gray-500 hover:text-brand-primary" href="#">About</a>
+<a class="text-sm font-medium text-gray-500 hover:text-brand-primary" href="#">Contact</a>
+</nav>
+<!-- Actions -->
+<div class="hidden md:flex items-center space-x-4">
+<div class="flex items-center space-x-2 text-sm font-medium text-gray-500">
+<span class="bg-gray-100 px-2 py-1 rounded cursor-pointer hover:bg-gray-200">EN</span>
+<span class="cursor-pointer hover:text-gray-900">हिंदी</span>
+<span class="cursor-pointer hover:text-gray-900">मराठी</span>
+</div>
+<a class="btn-primary px-5 py-2.5 rounded-full text-sm font-semibold shadow-sm" href="#">Get Started</a>
+</div>
+</div>
+</div>
+</header>
+<!-- END: MainHeader -->
+<!-- BEGIN: HeroSection -->
+<section class="relative pt-20 pb-32 flex items-center justify-center min-h-[80vh]">
+<!-- Background Image with Overlay -->
+<div class="absolute inset-0 z-0">
+<img alt="Modern Farming" class="w-full h-full object-cover" src="https://lh3.googleusercontent.com/aida-public/AB6AXuChiKKGrsbe9meDXlH3LE0gGvlLVkTnqfecim5CUfzfvfd8-ddJBLr8I2en-8X3GtibE6DW2TPXZ4EU8LvnZq4EVB-ExNAuBbqGpuZj4Xxg7tj0m0U_Dr45b1zJ5nwRcOXfzm6r5-6ZYJwu5eQyytZJxeR76smWiM9acxoNfdXGouVW6fSv4uvFu2uAWryI_E-xOyW0lKwpn6ilibix6ZxGH89AzkO2XBzwxaTcdsjHj_1fvmgZyAi4So_uDATv_103IKgbF8hei18"/>
+<div class="absolute inset-0 bg-black/50 mix-blend-multiply"></div>
+<div class="absolute inset-0 bg-gradient-to-b from-brand-primary/40 to-transparent"></div>
+</div>
+<!-- Content -->
+<div class="relative z-10 text-center px-4 sm:px-6 lg:px-8 max-w-4xl mx-auto mt-16">
+<h3 class="text-sm font-bold tracking-widest text-white/80 uppercase mb-4">Satyam AgroTech • Growing Tomorrow</h3>
+<h1 class="text-5xl md:text-7xl font-extrabold text-white tracking-tight mb-6">
+        SATYAM <span class="text-brand-accent">AGROTECH</span>
+</h1>
+<p class="mt-4 text-xl md:text-2xl text-gray-200 font-medium mb-10">
+        Empowering Farmers with Artificial Intelligence
+      </p>
+<div class="flex justify-center gap-4">
+<a class="btn-primary px-8 py-3.5 rounded-full text-base font-semibold shadow-lg" href="#">Get Started</a>
+</div>
+</div>
+</section>
+<!-- END: HeroSection -->
+<!-- BEGIN: StatsBar -->
+<section class="bg-white border-y border-gray-200 relative z-20 -mt-16 mx-4 sm:mx-8 lg:mx-auto max-w-5xl rounded-2xl shadow-xl">
+<div class="px-4 py-8 sm:px-6 lg:px-8">
+<div class="grid grid-cols-2 gap-8 md:grid-cols-4 text-center">
+<div>
+<p class="text-4xl font-extrabold text-brand-primary">10</p>
+<p class="mt-1 text-sm font-medium text-gray-500 uppercase tracking-wide">States</p>
+<p class="text-xs text-gray-400 mt-1">Operating States</p>
+</div>
+<div>
+<p class="text-4xl font-extrabold text-brand-primary">5M+</p>
+<p class="mt-1 text-sm font-medium text-gray-500 uppercase tracking-wide">Farmers</p>
+<p class="text-xs text-gray-400 mt-1">Farmers Served</p>
+</div>
+<div>
+<p class="text-4xl font-extrabold text-brand-primary">92%</p>
+<p class="mt-1 text-sm font-medium text-gray-500 uppercase tracking-wide">Accuracy</p>
+<p class="text-xs text-gray-400 mt-1">Advisory Accuracy</p>
+</div>
+<div>
+<p class="text-4xl font-extrabold text-brand-primary">3x</p>
+<p class="mt-1 text-sm font-medium text-gray-500 uppercase tracking-wide">Yield</p>
+<p class="text-xs text-gray-400 mt-1">Yield Improvement</p>
+</div>
+</div>
+</div>
+</section>
+<!-- END: StatsBar -->
+<!-- BEGIN: SolutionsSection -->
+<section class="py-24 bg-brand-bg">
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+<div class="text-center max-w-3xl mx-auto mb-16">
+<h2 class="text-3xl font-bold text-gray-900 sm:text-4xl">Precision Agriculture Solutions</h2>
+<p class="mt-4 text-lg text-gray-600">Unlock the power of artificial intelligence to optimize every stage of your farming cycle.</p>
+</div>
+<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
+<!-- Card 1 -->
+<div class="bg-white rounded-2xl p-8 shadow-sm hover:shadow-md transition-shadow">
+<div class="w-12 h-12 bg-green-50 rounded-full flex items-center justify-center text-brand-primary mb-6">
+<i class="fa-solid fa-leaf text-xl"></i>
+</div>
+<h3 class="text-xl font-bold text-gray-900 mb-3">AI Crop Advisory</h3>
+<p class="text-sm text-gray-600 mb-6">Instant disease recognition from smartphone camera.</p>
+<a class="btn-outline px-4 py-2 rounded-full text-xs font-semibold" href="#">Learn More</a>
+</div>
+<!-- Card 2 -->
+<div class="bg-white rounded-2xl p-8 shadow-sm hover:shadow-md transition-shadow">
+<div class="w-12 h-12 bg-green-50 rounded-full flex items-center justify-center text-brand-primary mb-6">
+<i class="fa-solid fa-flask text-xl"></i>
+</div>
+<h3 class="text-xl font-bold text-gray-900 mb-3">Soil Health Analysis</h3>
+<p class="text-sm text-gray-600 mb-6">IoT and satellite data for soil nutrient maps.</p>
+<a class="btn-outline px-4 py-2 rounded-full text-xs font-semibold" href="#">Learn More</a>
+</div>
+<!-- Card 3 -->
+<div class="bg-white rounded-2xl p-8 shadow-sm hover:shadow-md transition-shadow">
+<div class="w-12 h-12 bg-green-50 rounded-full flex items-center justify-center text-brand-primary mb-6">
+<i class="fa-solid fa-cloud-sun-rain text-xl"></i>
+</div>
+<h3 class="text-xl font-bold text-gray-900 mb-3">Weather Intelligence</h3>
+<p class="text-sm text-gray-600 mb-6">Micro-climate predictions specific to your exact plot.</p>
+<a class="btn-outline px-4 py-2 rounded-full text-xs font-semibold" href="#">Learn More</a>
+</div>
+<!-- Card 4 -->
+<div class="bg-white rounded-2xl p-8 shadow-sm hover:shadow-md transition-shadow">
+<div class="w-12 h-12 bg-green-50 rounded-full flex items-center justify-center text-brand-primary mb-6">
+<i class="fa-solid fa-chart-line text-xl"></i>
+</div>
+<h3 class="text-xl font-bold text-gray-900 mb-3">Market Price Insights</h3>
+<p class="text-sm text-gray-600 mb-6">Historically accurate price trends across major Mandis.</p>
+<a class="btn-outline px-4 py-2 rounded-full text-xs font-semibold" href="#">Learn More</a>
+</div>
+</div>
+</div>
+</section>
+<!-- END: SolutionsSection -->
+<!-- BEGIN: PhotoGallery -->
+<section class="py-12 bg-white border-y border-gray-200 overflow-hidden">
+<div class="flex space-x-4 px-4 w-max animate-scroll-gallery hover:[animation-play-state:paused]">
+<!-- Half 1 -->
+<img alt="Crop Diagnostic" class="w-64 h-48 object-cover rounded-2xl flex-shrink-0 shadow-sm" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAXQ-5YBt9Rx9PV5k-G2jEylQ3LYZ8VXcj13RhJINcujnkSc2krmiy0fIOZJWHhD7K5hvJQux4K9NJ1HiDXXq0KqRpv4vGBShhmvYtRwdnMBLMYfK6PMs33MwwFFIIsyoU7peixKucgV3W6L3RAEoeaYNR72DeCVgZUFmqMFDmUmEXJ4-PrHIpCjHllZt8zg0_TM73hlehaboUKgiwhu-HSeoj6GeAJcsnWAhuQwpZQAH2AoKfsrmWFmm3jfTx2EoioN-H7LSeqlSQ"/>
+<img alt="Precision Sensor" class="w-64 h-48 object-cover rounded-2xl flex-shrink-0 shadow-sm" src="https://lh3.googleusercontent.com/aida-public/AB6AXuCOPlhBevdfpCTyEzbT_WKTi1063rqAMW7bYbwsdj0wMjoYXmyPFeYxuCxEx4iO97P-XRWyO2roaHP4Eg7BzH1pTKSrq1JqDKCENzG9m-OXccJmRF-fFSMMiZqfpfBGhLX89ehyMt5T6R83-IEV-2TBkO-vSfj6waRvBDlLG-eJr98crouvWctuzvbl0WWgQC-Yh7RHtff698_wdwyE8RlcxBTgD7TG7X9kQJ1hk5kf0syfsUcCtO_hOyfcwF9cWJ5ndc2fidqMSr4"/>
+<img alt="Aerial Drone Map" class="w-64 h-48 object-cover rounded-2xl flex-shrink-0 shadow-sm" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDI0CtAuLholp4spccstOj6OxiIdWdY8vbQASEqvUHdPsIcUgHFz_7Pga9jHdUZ7ImFdnqYXNnTZtMBV8uC0m0MSSYnPaETx0wWxCw3plrbCVhNt-23ojZMj_nVrbifJd9Wi6QqbKs62FGEfUcy8a5xKodnsXACfO7TH-1rMe_BZNJWcmqWxj9WNnG2YShTBQNlMnhzxVlf7dFzRauhUyMAypcpPvVncZayu0eE9Ue9zbjtmUd82vkESbMgS6ODhM01qnOta-F_je4"/>
+<img alt="Crop Diagnostic" class="w-64 h-48 object-cover rounded-2xl flex-shrink-0 shadow-sm" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAXQ-5YBt9Rx9PV5k-G2jEylQ3LYZ8VXcj13RhJINcujnkSc2krmiy0fIOZJWHhD7K5hvJQux4K9NJ1HiDXXq0KqRpv4vGBShhmvYtRwdnMBLMYfK6PMs33MwwFFIIsyoU7peixKucgV3W6L3RAEoeaYNR72DeCVgZUFmqMFDmUmEXJ4-PrHIpCjHllZt8zg0_TM73hlehaboUKgiwhu-HSeoj6GeAJcsnWAhuQwpZQAH2AoKfsrmWFmm3jfTx2EoioN-H7LSeqlSQ"/>
+<img alt="Precision Sensor" class="w-64 h-48 object-cover rounded-2xl flex-shrink-0 shadow-sm" src="https://lh3.googleusercontent.com/aida-public/AB6AXuCOPlhBevdfpCTyEzbT_WKTi1063rqAMW7bYbwsdj0wMjoYXmyPFeYxuCxEx4iO97P-XRWyO2roaHP4Eg7BzH1pTKSrq1JqDKCENzG9m-OXccJmRF-fFSMMiZqfpfBGhLX89ehyMt5T6R83-IEV-2TBkO-vSfj6waRvBDlLG-eJr98crouvWctuzvbl0WWgQC-Yh7RHtff698_wdwyE8RlcxBTgD7TG7X9kQJ1hk5kf0syfsUcCtO_hOyfcwF9cWJ5ndc2fidqMSr4"/>
+<img alt="Aerial Drone Map" class="w-64 h-48 object-cover rounded-2xl flex-shrink-0 shadow-sm" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDI0CtAuLholp4spccstOj6OxiIdWdY8vbQASEqvUHdPsIcUgHFz_7Pga9jHdUZ7ImFdnqYXNnTZtMBV8uC0m0MSSYnPaETx0wWxCw3plrbCVhNt-23ojZMj_nVrbifJd9Wi6QqbKs62FGEfUcy8a5xKodnsXACfO7TH-1rMe_BZNJWcmqWxj9WNnG2YShTBQNlMnhzxVlf7dFzRauhUyMAypcpPvVncZayu0eE9Ue9zbjtmUd82vkESbMgS6ODhM01qnOta-F_je4"/>
+<!-- Half 2 (Duplicated for seamless scrolling) -->
+<img alt="Crop Diagnostic" class="w-64 h-48 object-cover rounded-2xl flex-shrink-0 shadow-sm" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAXQ-5YBt9Rx9PV5k-G2jEylQ3LYZ8VXcj13RhJINcujnkSc2krmiy0fIOZJWHhD7K5hvJQux4K9NJ1HiDXXq0KqRpv4vGBShhmvYtRwdnMBLMYfK6PMs33MwwFFIIsyoU7peixKucgV3W6L3RAEoeaYNR72DeCVgZUFmqMFDmUmEXJ4-PrHIpCjHllZt8zg0_TM73hlehaboUKgiwhu-HSeoj6GeAJcsnWAhuQwpZQAH2AoKfsrmWFmm3jfTx2EoioN-H7LSeqlSQ"/>
+<img alt="Precision Sensor" class="w-64 h-48 object-cover rounded-2xl flex-shrink-0 shadow-sm" src="https://lh3.googleusercontent.com/aida-public/AB6AXuCOPlhBevdfpCTyEzbT_WKTi1063rqAMW7bYbwsdj0wMjoYXmyPFeYxuCxEx4iO97P-XRWyO2roaHP4Eg7BzH1pTKSrq1JqDKCENzG9m-OXccJmRF-fFSMMiZqfpfBGhLX89ehyMt5T6R83-IEV-2TBkO-vSfj6waRvBDlLG-eJr98crouvWctuzvbl0WWgQC-Yh7RHtff698_wdwyE8RlcxBTgD7TG7X9kQJ1hk5kf0syfsUcCtO_hOyfcwF9cWJ5ndc2fidqMSr4"/>
+<img alt="Aerial Drone Map" class="w-64 h-48 object-cover rounded-2xl flex-shrink-0 shadow-sm" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDI0CtAuLholp4spccstOj6OxiIdWdY8vbQASEqvUHdPsIcUgHFz_7Pga9jHdUZ7ImFdnqYXNnTZtMBV8uC0m0MSSYnPaETx0wWxCw3plrbCVhNt-23ojZMj_nVrbifJd9Wi6QqbKs62FGEfUcy8a5xKodnsXACfO7TH-1rMe_BZNJWcmqWxj9WNnG2YShTBQNlMnhzxVlf7dFzRauhUyMAypcpPvVncZayu0eE9Ue9zbjtmUd82vkESbMgS6ODhM01qnOta-F_je4"/>
+<img alt="Crop Diagnostic" class="w-64 h-48 object-cover rounded-2xl flex-shrink-0 shadow-sm" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAXQ-5YBt9Rx9PV5k-G2jEylQ3LYZ8VXcj13RhJINcujnkSc2krmiy0fIOZJWHhD7K5hvJQux4K9NJ1HiDXXq0KqRpv4vGBShhmvYtRwdnMBLMYfK6PMs33MwwFFIIsyoU7peixKucgV3W6L3RAEoeaYNR72DeCVgZUFmqMFDmUmEXJ4-PrHIpCjHllZt8zg0_TM73hlehaboUKgiwhu-HSeoj6GeAJcsnWAhuQwpZQAH2AoKfsrmWFmm3jfTx2EoioN-H7LSeqlSQ"/>
+<img alt="Precision Sensor" class="w-64 h-48 object-cover rounded-2xl flex-shrink-0 shadow-sm" src="https://lh3.googleusercontent.com/aida-public/AB6AXuCOPlhBevdfpCTyEzbT_WKTi1063rqAMW7bYbwsdj0wMjoYXmyPFeYxuCxEx4iO97P-XRWyO2roaHP4Eg7BzH1pTKSrq1JqDKCENzG9m-OXccJmRF-fFSMMiZqfpfBGhLX89ehyMt5T6R83-IEV-2TBkO-vSfj6waRvBDlLG-eJr98crouvWctuzvbl0WWgQC-Yh7RHtff698_wdwyE8RlcxBTgD7TG7X9kQJ1hk5kf0syfsUcCtO_hOyfcwF9cWJ5ndc2fidqMSr4"/>
+<img alt="Aerial Drone Map" class="w-64 h-48 object-cover rounded-2xl flex-shrink-0 shadow-sm" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDI0CtAuLholp4spccstOj6OxiIdWdY8vbQASEqvUHdPsIcUgHFz_7Pga9jHdUZ7ImFdnqYXNnTZtMBV8uC0m0MSSYnPaETx0wWxCw3plrbCVhNt-23ojZMj_nVrbifJd9Wi6QqbKs62FGEfUcy8a5xKodnsXACfO7TH-1rMe_BZNJWcmqWxj9WNnG2YShTBQNlMnhzxVlf7dFzRauhUyMAypcpPvVncZayu0eE9Ue9zbjtmUd82vkESbMgS6ODhM01qnOta-F_je4"/>
+</div>
+</section>
+<!-- END: PhotoGallery -->
+<!-- BEGIN: Testimonial -->
+<section class="py-24 bg-brand-bg">
+<div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
+<p class="text-2xl md:text-3xl font-light italic text-gray-800 leading-relaxed">
+        "Since using the AI Agri Platform, I no longer guess when to spray fertilizers. The app tells me exactly when, reducing my chemical use by 30% and boosting my harvest yield."
+      </p>
+<div class="mt-8">
+<p class="text-sm font-bold text-gray-900 uppercase tracking-widest">— Rajesh Kumar, Wheat Farmer, Punjab</p>
+</div>
+</div>
+</section>
+<!-- END: Testimonial -->
+<!-- BEGIN: FooterCTA -->
+<section class="bg-brand-primary py-20 text-center">
+<h2 class="text-3xl font-bold text-white mb-6">Start Using AI Agri Platform Today</h2>
+<a class="inline-block bg-white text-brand-primary px-8 py-3.5 rounded-full text-base font-semibold shadow-lg hover:bg-gray-100 transition" href="#">Get Started Now</a>
+</section>
+<!-- END: FooterCTA -->
+<!-- BEGIN: Footer -->
+<footer class="bg-white border-t border-gray-200 pt-16 pb-8">
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+<div class="grid grid-cols-1 md:grid-cols-4 gap-12 mb-12">
+<div class="col-span-1 md:col-span-1">
+<a class="text-2xl font-bold text-brand-primary tracking-tight mb-4 block" href="#">Satyam<span class="text-gray-900">AgroTech</span></a>
+<p class="text-sm text-gray-500">Empowering farmers with intelligent crop insights, market access, and weather precision.</p>
+</div>
+<div>
+<h4 class="text-sm font-bold text-gray-900 uppercase tracking-wider mb-4">Platform</h4>
+<ul class="space-y-3">
+<li><a class="text-sm text-gray-500 hover:text-brand-primary" href="#">AI Crop Advisory</a></li>
+<li><a class="text-sm text-gray-500 hover:text-brand-primary" href="#">Soil Health</a></li>
+<li><a class="text-sm text-gray-500 hover:text-brand-primary" href="#">Weather Intelligence</a></li>
+<li><a class="text-sm text-gray-500 hover:text-brand-primary" href="#">Market Prices</a></li>
+</ul>
+</div>
+<div>
+<h4 class="text-sm font-bold text-gray-900 uppercase tracking-wider mb-4">Company</h4>
+<ul class="space-y-3">
+<li><a class="text-sm text-gray-500 hover:text-brand-primary" href="#">About Us</a></li>
+<li><a class="text-sm text-gray-500 hover:text-brand-primary" href="#">Our Impact</a></li>
+<li><a class="text-sm text-gray-500 hover:text-brand-primary" href="#">Contact</a></li>
+</ul>
+</div>
+<div>
+<h4 class="text-sm font-bold text-gray-900 uppercase tracking-wider mb-4">Contact</h4>
+<ul class="space-y-3 text-sm text-gray-500">
+<li>satyamagriinfo.in</li>
+<li>+91 9284456077</li>
+<li>Pune, India</li>
+</ul>
+</div>
+</div>
+<div class="border-t border-gray-200 pt-8 flex flex-col md:flex-row justify-between items-center">
+<p class="text-xs text-gray-400">© 2024 Satyam Agrotech. All rights reserved.</p>
+<div class="flex space-x-6 mt-4 md:mt-0">
+<a class="text-gray-400 hover:text-brand-primary" href="#"><i class="fa-brands fa-facebook-f"></i></a>
+<a class="text-gray-400 hover:text-brand-primary" href="#"><i class="fa-brands fa-twitter"></i></a>
+<a class="text-gray-400 hover:text-brand-primary" href="#"><i class="fa-brands fa-linkedin-in"></i></a>
+<a class="text-gray-400 hover:text-brand-primary" href="#"><i class="fa-brands fa-instagram"></i></a>
+</div>
+</div>
+</div>
+</footer>
+<!-- END: Footer -->
+</body></html>

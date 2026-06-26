@@ -1,0 +1,225 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+// ============================================
+// CORE USER & AUTH MODELS
+// ============================================
+
+model User {
+  id            String   @id @default(cuid())
+  phone         String   @unique
+  name          String?
+  village       String?
+  taluka        String?
+  district      String?
+  state         String?
+  language      String   @default("en")
+  role          String   @default("farmer") // farmer | admin | expert
+  farmSize      Float?   // acres
+  mainCrops     String?  // comma-separated
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  scans         Scan[]
+  chats         Chat[]
+  chatMessages  ChatMessage[]
+  farms         Farm[]
+  refreshTokens RefreshToken[]
+  otps          Otp[]
+  pushSubscriptions PushSubscription[]
+}
+
+model Otp {
+  id        String   @id @default(cuid())
+  phone     String
+  code      String
+  expiresAt DateTime
+  verified  Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id])
+}
+
+model RefreshToken {
+  id        String   @id @default(cuid())
+  token     String   @unique
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+}
+
+// ============================================
+// AI SCAN & DISEASE DETECTION
+// ============================================
+
+model Scan {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id])
+  imageUrl    String
+  cropType    String
+  diseaseName String?
+  confidence  Float?
+  severity    String?
+  treatment   String?  // JSON: { chemical, organic, costEstimate }
+  rawResponse String?  // Full AI response JSON
+  createdAt   DateTime @default(now())
+}
+
+// ============================================
+// AI CHAT
+// ============================================
+
+model Chat {
+  id          String        @id @default(cuid())
+  userId      String
+  user        User          @relation(fields: [userId], references: [id])
+  title       String?
+  contextType String        @default("general") // general | disease | fertilizer | pest
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  messages    ChatMessage[]
+}
+
+model ChatMessage {
+  id        String   @id @default(cuid())
+  chatId    String
+  chat      Chat     @relation(fields: [chatId], references: [id], onDelete: Cascade)
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id])
+  role      String   // "user" | "assistant"
+  content   String
+  imageUrl  String?
+  createdAt DateTime @default(now())
+}
+
+// ============================================
+// FARM MAPPING
+// ============================================
+
+model Farm {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  name      String?
+  polygon   String?  // GeoJSON string
+  area      Float?
+  latitude  Float?
+  longitude Float?
+  createdAt DateTime @default(now())
+}
+
+// ============================================
+// EXISTING CMS MODELS (preserved)
+// ============================================
+
+model Farmer {
+  id                        Int      @id @default(autoincrement())
+  name                      String
+  village                   String
+  state                     String
+  phone                     String
+  joinedDate                DateTime @default(now())
+  yieldImprovementPercent   Float?
+  incomeIncreasePercent     Float?
+  chemicalReductionPercent  Float?
+}
+
+model Solution {
+  id          Int    @id @default(autoincrement())
+  title       String
+  description String
+  iconUrl     String
+  statNumber  String
+  statLabel   String
+  slug        String @unique
+}
+
+model AiFeature {
+  id          Int     @id @default(autoincrement())
+  featureName String
+  description String
+  iconName    String
+  category    String
+  isActive    Boolean @default(true)
+}
+
+model ImpactStat {
+  id        Int      @id @default(autoincrement())
+  label     String
+  value     String
+  unit      String
+  updatedAt DateTime @updatedAt
+}
+
+model Testimonial {
+  id         Int    @id @default(autoincrement())
+  farmerName String
+  village    String
+  state      String
+  quote      String
+  photoUrl   String
+  rating     Int
+}
+
+model TeamMember {
+  id          Int    @id @default(autoincrement())
+  name        String
+  role        String
+  bio         String
+  photoUrl    String
+  linkedinUrl String?
+}
+
+model ContactSubmission {
+  id          Int      @id @default(autoincrement())
+  name        String
+  email       String
+  phone       String
+  message     String
+  submittedAt DateTime @default(now())
+  status      String   @default("new")
+}
+
+
+// ============================================
+// MARKET CACHE MODELS
+// ============================================
+
+model MandiPrice {
+  id        String   @id @default(cuid())
+  state     String
+  district  String
+  mandi     String
+  crop      String
+  variety   String?
+  price     Float
+  prevPrice Float?
+  fetchedAt DateTime @default(now())
+
+  @@unique([state, district, mandi, crop, variety])
+}
+
+model SystemSetting {
+  id        String   @id
+  value     String
+  updatedAt DateTime @updatedAt
+}
+
+model PushSubscription {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  createdAt DateTime @default(now())
+}

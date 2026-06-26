@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Weather Intelligence | Satyam Agro Tech</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&amp;family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<!-- Tailwind Configuration -->
+<script id="tailwind-config">
+      tailwind.config = {
+        darkMode: "class",
+        theme: {
+          extend: {
+            "colors": {
+                "on-background": "#1b1c19",
+                "on-primary-fixed": "#002114",
+                "on-error-container": "#93000a",
+                "on-tertiary-fixed-variant": "#733500",
+                "surface-tint": "#3f6653",
+                "surface-container-highest": "#e4e2dd",
+                "inverse-surface": "#30312e",
+                "on-surface-variant": "#414844",
+                "tertiary-container": "#622d00",
+                "on-tertiary": "#ffffff",
+                "surface-dim": "#dbdad5",
+                "tertiary": "#411b00",
+                "on-secondary-fixed-variant": "#0e5138",
+                "on-tertiary-container": "#f38c42",
+                "outline": "#717973",
+                "primary": "#012d1d",
+                "background": "#fbf9f4",
+                "secondary-fixed": "#b1f0ce",
+                "on-surface": "#1b1c19",
+                "on-secondary-container": "#316e52",
+                "surface-container-high": "#eae8e3",
+                "secondary": "#2c694e",
+                "secondary-container": "#aeeecb",
+                "surface-bright": "#fbf9f4",
+                "surface-container-lowest": "#ffffff",
+                "error-container": "#ffdad6",
+                "inverse-on-surface": "#f2f1ec",
+                "on-primary-fixed-variant": "#274e3d",
+                "surface-container": "#f0eee9",
+                "primary-fixed": "#c1ecd4",
+                "secondary-fixed-dim": "#95d4b3",
+                "error": "#ba1a1a",
+                "on-primary": "#ffffff",
+                "primary-fixed-dim": "#a5d0b9",
+                "tertiary-fixed-dim": "#ffb688",
+                "primary-container": "#1b4332",
+                "outline-variant": "#c1c8c2",
+                "surface": "#fbf9f4",
+                "on-error": "#ffffff",
+                "on-secondary-fixed": "#002114",
+                "on-secondary": "#ffffff",
+                "on-tertiary-fixed": "#311300",
+                "tertiary-fixed": "#ffdbc7",
+                "surface-variant": "#e4e2dd",
+                "on-primary-container": "#86af99",
+                "inverse-primary": "#a5d0b9",
+                "surface-container-low": "#f5f3ee",
+                "brand-terracotta": "#D4742C"
+            },
+            "borderRadius": {
+                "DEFAULT": "0.25rem",
+                "lg": "0.5rem",
+                "xl": "12px",
+                "2xl": "24px",
+                "full": "9999px"
+            },
+            "spacing": {
+                "sm": "12px",
+                "xs": "8px",
+                "lg": "24px",
+                "margin-desktop": "40px",
+                "margin-mobile": "16px",
+                "base": "4px",
+                "md": "16px",
+                "2xl": "48px",
+                "xl": "32px",
+                "gutter": "20px"
+            }
+          }
+        }
+      }
+    </script>
+<style>
+      .material-symbols-outlined {
+        font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+      }
+      .glass-card {
+        background: rgba(255, 255, 255, 0.8);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+      }
+      .chart-gradient {
+        background: linear-gradient(180deg, rgba(177, 240, 206, 0.4) 0%, rgba(177, 240, 206, 0) 100%);
+      }
+      body {
+        font-family: 'Plus Jakarta Sans', sans-serif;
+      }
+    </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+</head>
+<body class="bg-background text-on-surface min-h-screen pb-32">
+<!-- Top App Bar -->
+<header class="bg-surface/80 backdrop-blur-xl text-primary font-headline-md text-headline-md fixed top-0 w-full z-50 border-b border-outline-variant/30 shadow-sm flex justify-between items-center px-margin-mobile md:px-margin-desktop h-20 max-w-full mx-auto">
+<div class="flex items-center gap-3 cursor-pointer active:opacity-70">
+<span class="material-symbols-outlined text-primary" style="font-size: 32px;">agriculture</span>
+<span class="font-bold">Satyam Agro Tech</span>
+</div>
+<!-- Language Toggle & Notifications -->
+<div class="flex items-center gap-4">
+<div class="hidden md:flex bg-surface-container rounded-full p-1 border border-outline-variant/30">
+<button class="px-4 py-1.5 rounded-full text-label-sm font-label-sm bg-primary text-on-primary transition-all">English</button>
+<button class="px-4 py-1.5 rounded-full text-label-sm font-label-sm text-on-surface-variant hover:text-primary transition-colors">हिंदी</button>
+</div>
+<div class="flex gap-2">
+<span class="material-symbols-outlined p-2 text-on-surface-variant cursor-pointer hover:text-primary transition-colors">translate</span>
+<span class="material-symbols-outlined p-2 text-primary cursor-pointer active:opacity-70">notifications</span>
+</div>
+</div>
+</header>
+<main class="mt-24 px-margin-mobile md:px-margin-desktop max-w-7xl mx-auto space-y-lg">
+<!-- Hero Section: Weather Insights -->
+<section class="relative overflow-hidden rounded-2xl bg-primary-container p-xl text-white shadow-lg min-h-[320px] flex flex-col justify-between">
+<!-- Background Shader Placeholder -->
+<div class="absolute inset-0 opacity-40 mix-blend-overlay">
+
+</div>
+<div class="relative z-10 grid grid-cols-1 md:grid-cols-2 gap-lg">
+<div class="space-y-md">
+<div class="flex items-center gap-2 text-primary-fixed">
+<span class="material-symbols-outlined">location_on</span>
+<span class="font-label-md text-label-md">Malwa Plateau, Madhya Pradesh</span>
+</div>
+<div>
+<h1 class="font-display-lg text-display-lg leading-none">32°C</h1>
+<p class="font-headline-md text-headline-md text-on-primary-container">Mostly Sunny</p>
+</div>
+<div class="flex gap-lg">
+<div class="flex flex-col">
+<span class="text-on-primary-container font-label-sm text-label-sm">Humidity</span>
+<span class="font-headline-md text-headline-md">65%</span>
+</div>
+<div class="flex flex-col">
+<span class="text-on-primary-container font-label-sm text-label-sm">Wind Speed</span>
+<span class="font-headline-md text-headline-md">12km/h</span>
+</div>
+<div class="flex flex-col">
+<span class="text-on-primary-container font-label-sm text-label-sm">Soil Moisture</span>
+<span class="font-headline-md text-headline-md">42%</span>
+</div>
+</div>
+</div>
+<div class="flex flex-col justify-center items-end space-y-md">
+<div class="glass-card p-lg rounded-2xl border border-white/20 w-full md:w-auto md:min-w-[280px]">
+<div class="flex items-center gap-3 mb-xs">
+<div class="w-3 h-3 rounded-full bg-[#4CAF50] animate-pulse"></div>
+<span class="text-primary font-label-md text-label-md uppercase tracking-wider">Spray Window</span>
+</div>
+<h2 class="text-primary font-headline-md text-headline-md mb-2">Safe for Spraying</h2>
+<p class="text-on-surface-variant font-body-md text-body-md">Low wind speeds and zero precipitation predicted for the next 6 hours.</p>
+<button class="mt-md w-full bg-brand-terracotta text-white font-label-md text-label-md py-sm rounded-xl hover:shadow-lg transition-shadow">Log Spray Session</button>
+</div>
+</div>
+</div>
+</section>
+<!-- Main Dashboard Grid -->
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-lg">
+<!-- 7-Day Forecast Chart -->
+<div class="lg:col-span-8 bg-white rounded-2xl p-xl shadow-[0px_4px_20px_rgba(27,67,50,0.08)]">
+<div class="flex justify-between items-center mb-xl">
+<h3 class="font-headline-md text-headline-md text-primary">Temperature Trends</h3>
+<div class="flex gap-2">
+<button class="bg-secondary-container text-on-secondary-container px-4 py-1.5 rounded-full text-label-sm font-label-sm">7 Days</button>
+<button class="hover:bg-surface-container px-4 py-1.5 rounded-full text-label-sm font-label-sm text-on-surface-variant transition-colors">30 Days</button>
+</div>
+</div>
+<div class="relative h-[240px] w-full flex items-end justify-between gap-2 md:gap-4 overflow-hidden">
+<!-- Faux Area Chart -->
+<div class="absolute inset-0 flex items-end">
+<svg class="w-full h-full" preserveaspectratio="none" viewbox="0 0 700 200">
+<path d="M0,150 C100,120 200,160 300,100 C400,40 500,80 600,60 L700,40 L700,200 L0,200 Z" fill="url(#chartFill)" stroke="#2c694e" stroke-width="3"></path>
+<defs>
+<lineargradient id="chartFill" x1="0" x2="0" y1="0" y2="1">
+<stop offset="0%" stop-color="#b1f0ce" stop-opacity="0.4"></stop>
+<stop offset="100%" stop-color="#b1f0ce" stop-opacity="0"></stop>
+</lineargradient>
+</defs>
+</svg>
+</div>
+<!-- Labels -->
+<div class="relative z-10 w-full flex justify-between px-2">
+<div class="flex flex-col items-center">
+<span class="text-label-sm font-label-sm font-bold text-primary">28°</span>
+<span class="text-label-sm font-label-sm text-outline">Mon</span>
+</div>
+<div class="flex flex-col items-center">
+<span class="text-label-sm font-label-sm font-bold text-primary">30°</span>
+<span class="text-label-sm font-label-sm text-outline">Tue</span>
+</div>
+<div class="flex flex-col items-center">
+<span class="text-label-sm font-label-sm font-bold text-primary">32°</span>
+<span class="text-label-sm font-label-sm text-outline">Wed</span>
+</div>
+<div class="flex flex-col items-center">
+<span class="text-label-sm font-label-sm font-bold text-primary">34°</span>
+<span class="text-label-sm font-label-sm text-outline">Thu</span>
+</div>
+<div class="flex flex-col items-center">
+<span class="text-label-sm font-label-sm font-bold text-primary">31°</span>
+<span class="text-label-sm font-label-sm text-outline">Fri</span>
+</div>
+<div class="flex flex-col items-center">
+<span class="text-label-sm font-label-sm font-bold text-primary">29°</span>
+<span class="text-label-sm font-label-sm text-outline">Sat</span>
+</div>
+<div class="flex flex-col items-center">
+<span class="text-label-sm font-label-sm font-bold text-primary">27°</span>
+<span class="text-label-sm font-label-sm text-outline">Sun</span>
+</div>
+</div>
+</div>
+<div class="mt-lg pt-lg border-t border-outline-variant/30 grid grid-cols-2 md:grid-cols-4 gap-md">
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined text-secondary">water_drop</span>
+<div>
+<p class="text-label-sm font-label-sm text-outline">Precipitation</p>
+<p class="text-body-md font-body-md font-bold">10% Chance</p>
+</div>
+</div>
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined text-secondary">reminder</span>
+<div>
+<p class="text-label-sm font-label-sm text-outline">UV Index</p>
+<p class="text-body-md font-body-md font-bold">High (8/10)</p>
+</div>
+</div>
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined text-secondary">visibility</span>
+<div>
+<p class="text-label-sm font-label-sm text-outline">Visibility</p>
+<p class="text-body-md font-body-md font-bold">12.4 km</p>
+</div>
+</div>
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined text-secondary">compress</span>
+<div>
+<p class="text-label-sm font-label-sm text-outline">Pressure</p>
+<p class="text-body-md font-body-md font-bold">1012 hPa</p>
+</div>
+</div>
+</div>
+</div>
+<!-- AI Intelligence Sidebar -->
+<div class="lg:col-span-4 space-y-lg">
+<!-- AI Tips Card -->
+<div class="bg-secondary-container rounded-2xl p-xl border border-secondary/20 shadow-sm">
+<div class="flex items-center gap-2 mb-md text-on-secondary-container">
+<span class="material-symbols-outlined">smart_toy</span>
+<span class="font-label-md text-label-md uppercase tracking-wider font-bold">AI Field Advisor</span>
+</div>
+<p class="font-headline-md text-headline-md text-on-secondary-container mb-md leading-snug">"Best time to irrigate is tomorrow morning before 9 AM."</p>
+<div class="bg-white/50 backdrop-blur rounded-xl p-md border border-white/30">
+<p class="text-on-surface-variant font-body-md text-body-md">Evaporation rates will be lowest, ensuring 20% better soil penetration compared to afternoon irrigation.</p>
+</div>
+</div>
+<!-- Agricultural Advisory Card -->
+<div class="bg-white rounded-2xl p-xl shadow-[0px_4px_20px_rgba(27,67,50,0.08)] space-y-md">
+<h3 class="font-label-md text-label-md text-primary font-bold">Crop-Specific Alerts</h3>
+<div class="flex items-start gap-4 p-md bg-surface-container rounded-xl">
+<img class="w-12 h-12 rounded-lg object-cover" data-alt="A close-up photographic study of healthy green wheat stalks swaying in a light breeze, golden morning light casting long shadows. Minimalist and professional agricultural aesthetic, vibrant greens and earthy browns." src="https://lh3.googleusercontent.com/aida-public/AB6AXuCRi1RBtsrl4Q_l-PcEe4iHmA3KAtg894kzlBD355NEzgabxu3n5jdKlaV_LKmJt-Ccz-vm2ETU4HQU8DAwmLWlB8Q6XkSmmGtcAItMuCyUaodvuMRABYKh8cuZ8u-S57hK_u22CoSliyH4ceGgz0qzKEnDdYAmqAC7G1Ue7oMXBPMrpwm3WuXs6d_PHb-KAe7LbGL-MkEronWGV7EA75_IaJ1r_JgkTZUrfPDcV68jknrhiLHgiycGWfrNb_Wua_eiYqUZ8ZMad6E"/>
+<div>
+<h4 class="font-label-md text-label-md font-bold">Wheat Field A</h4>
+<p class="text-label-sm font-label-sm text-on-surface-variant">Watch for Rust Fungus; humidity levels are rising.</p>
+</div>
+</div>
+<div class="flex items-start gap-4 p-md bg-surface-container rounded-xl">
+<img class="w-12 h-12 rounded-lg object-cover" data-alt="A wide overhead shot of a precision-farmed soybean field with neat rows. The lighting is crisp afternoon sun, highlighting the deep green texture of the leaves. High-end, corporate data-driven agricultural photography." src="https://lh3.googleusercontent.com/aida-public/AB6AXuC5R444zHvPAttVX2RAgJleeQ5Hf-q1m-xNPfTqrP_nE1Y5fVmZM_upl7tVIhUK0-Dh3Yl-uZqKo62lgnrrBr00O7R4HpLITg_0-oQqljlq0OU3Iugi3RPbSa4czOjChKHSMDM15gYMHTYPw4kYLf6TLzv3J0XWx5eeoKql-ZZqKwZZE2Ej6WAZfsoxc7rj2K8UxYMXyj7TK_jAzOopp-idaMAhF6YOQLV6H7zqE7rK40wcIxM6X6ye_HFjE_KfRbQq-VX1i1HWkes"/>
+<div>
+<h4 class="font-label-md text-label-md font-bold">Soybean Field B</h4>
+<p class="text-label-sm font-label-sm text-on-surface-variant">Ideal growth conditions for the next 48 hours.</p>
+</div>
+</div>
+<button class="w-full text-secondary font-label-md text-label-md hover:underline">View All Fields</button>
+</div>
+</div>
+</div>
+<!-- Hourly Detailed Forecast -->
+<section class="bg-white rounded-2xl p-xl shadow-[0px_4px_20px_rgba(27,67,50,0.08)]">
+<h3 class="font-headline-md text-headline-md text-primary mb-xl">Hourly Forecast</h3>
+<div class="flex overflow-x-auto gap-lg pb-md scrollbar-hide">
+<!-- Hourly slots -->
+<div class="flex-shrink-0 flex flex-col items-center space-y-md px-md">
+<span class="text-label-sm font-label-sm text-outline">10 AM</span>
+<span class="material-symbols-outlined text-tertiary">wb_sunny</span>
+<span class="font-label-md text-label-md font-bold">30°</span>
+</div>
+<div class="flex-shrink-0 flex flex-col items-center space-y-md px-md bg-surface-container-high rounded-full py-4 border border-outline-variant/50">
+<span class="text-label-sm font-label-sm text-primary font-bold">11 AM</span>
+<span class="material-symbols-outlined text-tertiary">wb_sunny</span>
+<span class="font-label-md text-label-md font-bold">32°</span>
+</div>
+<div class="flex-shrink-0 flex flex-col items-center space-y-md px-md">
+<span class="text-label-sm font-label-sm text-outline">12 PM</span>
+<span class="material-symbols-outlined text-tertiary">wb_sunny</span>
+<span class="font-label-md text-label-md font-bold">33°</span>
+</div>
+<div class="flex-shrink-0 flex flex-col items-center space-y-md px-md">
+<span class="text-label-sm font-label-sm text-outline">1 PM</span>
+<span class="material-symbols-outlined text-tertiary-fixed-variant">sunny</span>
+<span class="font-label-md text-label-md font-bold">34°</span>
+</div>
+<div class="flex-shrink-0 flex flex-col items-center space-y-md px-md">
+<span class="text-label-sm font-label-sm text-outline">2 PM</span>
+<span class="material-symbols-outlined text-tertiary-fixed-variant">sunny</span>
+<span class="font-label-md text-label-md font-bold">34°</span>
+</div>
+<div class="flex-shrink-0 flex flex-col items-center space-y-md px-md">
+<span class="text-label-sm font-label-sm text-outline">3 PM</span>
+<span class="material-symbols-outlined text-tertiary">partly_cloudy_day</span>
+<span class="font-label-md text-label-md font-bold">33°</span>
+</div>
+<div class="flex-shrink-0 flex flex-col items-center space-y-md px-md">
+<span class="text-label-sm font-label-sm text-outline">4 PM</span>
+<span class="material-symbols-outlined text-tertiary">partly_cloudy_day</span>
+<span class="font-label-md text-label-md font-bold">31°</span>
+</div>
+<div class="flex-shrink-0 flex flex-col items-center space-y-md px-md">
+<span class="text-label-sm font-label-sm text-outline">5 PM</span>
+<span class="material-symbols-outlined text-tertiary">wb_twilight</span>
+<span class="font-label-md text-label-md font-bold">29°</span>
+</div>
+<div class="flex-shrink-0 flex flex-col items-center space-y-md px-md">
+<span class="text-label-sm font-label-sm text-outline">6 PM</span>
+<span class="material-symbols-outlined text-secondary">cloud</span>
+<span class="font-label-md text-label-md font-bold">27°</span>
+</div>
+</div>
+</section>
+</main>
+<!-- Navigation Shell -->
+<nav class="fixed bottom-0 w-full z-50 rounded-t-xl bg-surface dark:bg-inverse-surface shadow-[0px_-4px_20px_rgba(27,67,50,0.08)] flex justify-around items-center py-xs pb-safe px-sm">
+<a class="flex flex-col items-center justify-center text-on-surface-variant dark:text-outline-variant hover:bg-surface-container-high transition-all active:scale-95 duration-200" href="#">
+<span class="material-symbols-outlined">home</span>
+<span class="font-label-sm text-label-sm">Home</span>
+</a>
+<a class="flex flex-col items-center justify-center bg-secondary-container dark:bg-on-secondary-fixed-variant text-on-secondary-container dark:text-secondary-fixed rounded-full px-5 py-1 active:scale-95 duration-200" href="#">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">leaderboard</span>
+<span class="font-label-sm text-label-sm">Analytics</span>
+</a>
+<a class="flex flex-col items-center justify-center text-on-surface-variant dark:text-outline-variant hover:bg-surface-container-high transition-all active:scale-95 duration-200" href="#">
+<span class="material-symbols-outlined">smart_toy</span>
+<span class="font-label-sm text-label-sm">AI Assistant</span>
+</a>
+<a class="flex flex-col items-center justify-center text-on-surface-variant dark:text-outline-variant hover:bg-surface-container-high transition-all active:scale-95 duration-200" href="#">
+<span class="material-symbols-outlined">map</span>
+<span class="font-label-sm text-label-sm">Maps</span>
+</a>
+</nav>
+<!-- Micro-interaction Script -->
+<script>
+        // Language Toggle logic
+        const langBtns = document.querySelectorAll('button[class*="text-label-sm"]');
+        langBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                langBtns.forEach(b => {
+                    b.classList.remove('bg-primary', 'text-on-primary');
+                    b.classList.add('text-on-surface-variant');
+                });
+                btn.classList.add('bg-primary', 'text-on-primary');
+                btn.classList.remove('text-on-surface-variant');
+            });
+        });
+
+        // Hover effect for hourly forecast cards
+        const hourlyCards = document.querySelectorAll('.flex-shrink-0');
+        hourlyCards.forEach(card => {
+            card.addEventListener('mouseenter', () => {
+                card.style.transform = 'translateY(-4px)';
+                card.style.transition = 'transform 0.2s ease-out';
+            });
+            card.addEventListener('mouseleave', () => {
+                card.style.transform = 'translateY(0)';
+            });
+        });
+    </script>
+</body></html>

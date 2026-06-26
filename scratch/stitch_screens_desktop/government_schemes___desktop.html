@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Government Schemes Discovery - Satyam Agro Tech</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+          darkMode: "class",
+          theme: {
+            extend: {
+              "colors": {
+                      "surface-dim": "#dbdad5",
+                      "surface-container-low": "#f5f3ee",
+                      "on-tertiary-container": "#f38c42",
+                      "inverse-primary": "#a5d0b9",
+                      "inverse-surface": "#30312e",
+                      "inverse-on-surface": "#f2f1ec",
+                      "surface-container": "#f0eee9",
+                      "on-error-container": "#93000a",
+                      "primary": "#012d1d",
+                      "surface-variant": "#e4e2dd",
+                      "secondary-container": "#aeeecb",
+                      "background": "#fbf9f4",
+                      "surface-container-highest": "#e4e2dd",
+                      "surface-tint": "#3f6653",
+                      "secondary-fixed": "#b1f0ce",
+                      "primary-fixed-dim": "#a5d0b9",
+                      "on-secondary": "#ffffff",
+                      "secondary-fixed-dim": "#95d4b3",
+                      "secondary": "#2c694e",
+                      "on-primary-container": "#86af99",
+                      "on-tertiary-fixed-variant": "#733500",
+                      "on-error": "#ffffff",
+                      "surface-container-high": "#eae8e3",
+                      "on-primary-fixed": "#002114",
+                      "surface": "#fbf9f4",
+                      "on-primary": "#ffffff",
+                      "error-container": "#ffdad6",
+                      "primary-container": "#1b4332",
+                      "surface-bright": "#fbf9f4",
+                      "on-tertiary-fixed": "#311300",
+                      "primary-fixed": "#c1ecd4",
+                      "outline-variant": "#c1c8c2",
+                      "on-secondary-fixed": "#002114",
+                      "surface-container-lowest": "#ffffff",
+                      "on-secondary-fixed-variant": "#0e5138",
+                      "tertiary-fixed-dim": "#ffb688",
+                      "on-background": "#1b1c19",
+                      "outline": "#717973",
+                      "on-tertiary": "#ffffff",
+                      "on-surface": "#1b1c19",
+                      "tertiary": "#411b00",
+                      "tertiary-container": "#622d00",
+                      "on-secondary-container": "#316e52",
+                      "on-surface-variant": "#414844",
+                      "tertiary-fixed": "#ffdbc7",
+                      "on-primary-fixed-variant": "#274e3d",
+                      "error": "#ba1a1a"
+              },
+              "borderRadius": {
+                      "DEFAULT": "0.25rem",
+                      "lg": "0.5rem",
+                      "xl": "0.75rem",
+                      "2xl": "1.5rem",
+                      "full": "9999px"
+              },
+              "spacing": {
+                      "xl": "32px",
+                      "margin-desktop": "40px",
+                      "lg": "24px",
+                      "2xl": "48px",
+                      "md": "16px",
+                      "xs": "8px",
+                      "sm": "12px",
+                      "base": "4px",
+                      "margin-mobile": "16px",
+                      "gutter": "20px"
+              },
+              "fontFamily": {
+                      "label-md": [
+                              "Plus Jakarta Sans"
+                      ],
+                      "headline-md": [
+                              "Plus Jakarta Sans"
+                      ],
+                      "display-lg": [
+                              "Plus Jakarta Sans"
+                      ],
+                      "headline-lg-mobile": [
+                              "Plus Jakarta Sans"
+                      ],
+                      "body-md": [
+                              "Plus Jakarta Sans"
+                      ],
+                      "label-sm": [
+                              "Plus Jakarta Sans"
+                      ],
+                      "headline-lg": [
+                              "Plus Jakarta Sans"
+                      ],
+                      "body-lg": [
+                              "Plus Jakarta Sans"
+                      ]
+              },
+              "fontSize": {
+                      "label-md": [
+                              "14px",
+                              {
+                                      "lineHeight": "20px",
+                                      "letterSpacing": "0.01em",
+                                      "fontWeight": "600"
+                              }
+                      ],
+                      "headline-md": [
+                              "24px",
+                              {
+                                      "lineHeight": "32px",
+                                      "fontWeight": "600"
+                              }
+                      ],
+                      "display-lg": [
+                              "48px",
+                              {
+                                      "lineHeight": "56px",
+                                      "letterSpacing": "-0.02em",
+                                      "fontWeight": "700"
+                              }
+                      ],
+                      "headline-lg-mobile": [
+                              "28px",
+                              {
+                                      "lineHeight": "36px",
+                                      "fontWeight": "700"
+                              }
+                      ],
+                      "body-md": [
+                              "16px",
+                              {
+                                      "lineHeight": "24px",
+                                      "fontWeight": "400"
+                              }
+                      ],
+                      "label-sm": [
+                              "12px",
+                              {
+                                      "lineHeight": "16px",
+                                      "letterSpacing": "0.02em",
+                                      "fontWeight": "500"
+                              }
+                      ],
+                      "headline-lg": [
+                              "32px",
+                              {
+                                      "lineHeight": "40px",
+                                      "letterSpacing": "-0.01em",
+                                      "fontWeight": "700"
+                              }
+                      ],
+                      "body-lg": [
+                              "18px",
+                              {
+                                      "lineHeight": "28px",
+                                      "fontWeight": "400"
+                              }
+                      ]
+              }
+      },
+          },
+        }
+    </script>
+<style>
+        body {
+            background-color: #fbf9f4; /* background */
+            color: #1b1c19; /* on-background */
+        }
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.8);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+        }
+        .hero-glass {
+            background: linear-gradient(135deg, rgba(1, 45, 29, 0.9) 0%, rgba(27, 67, 50, 0.85) 100%);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+        }
+        
+        /* Custom scrollbar for filtering sidebar */
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 4px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #e4e2dd;
+            border-radius: 4px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+            background: #c1c8c2;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col font-body-md text-body-md antialiased selection:bg-primary-fixed selection:text-on-primary-fixed">
+<!-- TopAppBar -->
+<header class="fixed top-0 w-full z-50 bg-surface/80 dark:bg-on-background/80 backdrop-blur-xl shadow-sm border-b border-outline-variant/30 flex justify-between items-center px-margin-mobile md:px-margin-desktop h-20 max-w-full mx-auto">
+<div class="flex items-center gap-sm cursor-pointer active:opacity-70">
+<span class="material-symbols-outlined text-[28px] text-primary dark:text-primary-fixed" data-icon="agriculture" data-weight="fill" style="font-variation-settings: 'FILL' 1;">agriculture</span>
+<span class="font-headline-md text-headline-md font-bold text-primary dark:text-primary-fixed tracking-tight">Satyam Agro Tech</span>
+</div>
+<!-- Desktop Navigation Top Area -->
+<nav class="hidden md:flex items-center gap-xl h-full">
+<a class="h-full flex items-center text-on-surface-variant dark:text-outline-variant hover:text-primary transition-colors cursor-pointer active:opacity-70" href="#">
+<span class="font-label-md text-label-md">Home</span>
+</a>
+<a class="h-full flex items-center text-primary dark:text-primary-fixed border-b-2 border-primary cursor-pointer active:opacity-70" href="#">
+<span class="font-label-md text-label-md">AI Assistant</span>
+</a>
+<a class="h-full flex items-center text-on-surface-variant dark:text-outline-variant hover:text-primary transition-colors cursor-pointer active:opacity-70" href="#">
+<span class="font-label-md text-label-md">Analytics</span>
+</a>
+<a class="h-full flex items-center text-on-surface-variant dark:text-outline-variant hover:text-primary transition-colors cursor-pointer active:opacity-70" href="#">
+<span class="font-label-md text-label-md">Maps</span>
+</a>
+</nav>
+<div class="flex items-center gap-md">
+<button class="w-10 h-10 rounded-full flex items-center justify-center text-primary dark:text-primary-fixed hover:bg-surface-container-high transition-colors cursor-pointer active:opacity-70">
+<span class="material-symbols-outlined" data-icon="notifications">notifications</span>
+</button>
+<div class="w-10 h-10 rounded-full bg-primary-container text-on-primary-container flex items-center justify-center font-label-md text-label-md overflow-hidden cursor-pointer">
+<img class="w-full h-full object-cover" data-alt="A professional headshot of an agronomist, well-lit, confident, wearing practical outdoor clothing. Warm, neutral background, high resolution, modern corporate aesthetic." src="https://lh3.googleusercontent.com/aida-public/AB6AXuApqOvG9agUA6HiPms04eO_Z8C7HJ0BiQ66LOpuRemrtVHX5tFFG1eI3_U9lj99fxsLK5YWZLdwaQPqj9gRHj0mfSYXi_HXH97wDv1EqBe-RKxHnjLu29Cj6Xqp9tZxXDALKMhIo6bhqL9jIoUGmHA6p5zA9N8AHMcVFIxMLvUkcrpnHOuNEMNyCKXe31bF6NkK4b5iv0k0rQjpXBNnlEuQPO4FIailrmGhpoiJzUefISOxg5-N27PhxpUGIXo_vmRR8dbAH5HkPo0"/>
+</div>
+</div>
+</header>
+<!-- Main Content Canvas -->
+<main class="flex-grow pt-[100px] pb-24 md:pb-12 px-margin-mobile md:px-margin-desktop max-w-[1600px] mx-auto w-full flex flex-col md:flex-row gap-gutter">
+<!-- Sidebar Filters (Fixed Desktop) -->
+<aside class="hidden md:flex flex-col w-[280px] shrink-0 sticky top-[100px] h-[calc(100vh-120px)] overflow-y-auto custom-scrollbar pr-xs">
+<div class="bg-surface-container-lowest rounded-2xl p-lg shadow-[0px_4px_20px_rgba(27,67,50,0.04)] border border-surface-variant/50 flex flex-col gap-lg">
+<div>
+<h3 class="font-headline-md text-headline-md text-on-surface mb-md">Filters</h3>
+<div class="relative">
+<span class="material-symbols-outlined absolute left-sm top-1/2 -translate-y-1/2 text-outline">search</span>
+<input class="w-full pl-xl pr-sm py-sm rounded-lg bg-surface-container border border-outline-variant/50 text-body-md text-on-surface placeholder:text-outline focus:border-primary focus:ring-1 focus:ring-primary transition-all outline-none" placeholder="Search schemes..." type="text"/>
+</div>
+</div>
+<div class="h-px bg-outline-variant/30 w-full"></div>
+<!-- Filter Category: State -->
+<div class="flex flex-col gap-sm">
+<h4 class="font-label-md text-label-md text-on-surface-variant uppercase tracking-wider">Region</h4>
+<select class="w-full p-sm rounded-lg bg-surface border border-outline-variant/50 text-body-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary transition-all outline-none appearance-none">
+<option value="">All States</option>
+<option value="mh">Maharashtra</option>
+<option value="gj">Gujarat</option>
+<option value="ka">Karnataka</option>
+</select>
+</div>
+<!-- Filter Category: Crop Type -->
+<div class="flex flex-col gap-sm">
+<h4 class="font-label-md text-label-md text-on-surface-variant uppercase tracking-wider">Crop Focus</h4>
+<div class="flex flex-col gap-xs">
+<label class="flex items-center gap-sm cursor-pointer group">
+<input class="w-5 h-5 rounded border-outline-variant text-primary focus:ring-primary" type="checkbox"/>
+<span class="font-body-md text-body-md text-on-surface group-hover:text-primary transition-colors">Cotton</span>
+</label>
+<label class="flex items-center gap-sm cursor-pointer group">
+<input class="w-5 h-5 rounded border-outline-variant text-primary focus:ring-primary" type="checkbox"/>
+<span class="font-body-md text-body-md text-on-surface group-hover:text-primary transition-colors">Wheat</span>
+</label>
+<label class="flex items-center gap-sm cursor-pointer group">
+<input class="w-5 h-5 rounded border-outline-variant text-primary focus:ring-primary" type="checkbox"/>
+<span class="font-body-md text-body-md text-on-surface group-hover:text-primary transition-colors">Soybean</span>
+</label>
+</div>
+</div>
+<!-- Filter Category: Status -->
+<div class="flex flex-col gap-sm">
+<h4 class="font-label-md text-label-md text-on-surface-variant uppercase tracking-wider">Application Status</h4>
+<div class="flex flex-wrap gap-xs">
+<button class="px-sm py-1 rounded-full border border-primary text-primary font-label-md text-label-sm hover:bg-primary/5 transition-colors">Eligible</button>
+<button class="px-sm py-1 rounded-full border border-outline-variant text-on-surface-variant font-label-md text-label-sm hover:bg-surface-container transition-colors">Applied</button>
+<button class="px-sm py-1 rounded-full border border-outline-variant text-on-surface-variant font-label-md text-label-sm hover:bg-surface-container transition-colors">Closed</button>
+</div>
+</div>
+<div class="mt-auto pt-lg">
+<button class="w-full py-sm rounded-lg bg-surface-container-high text-on-surface font-label-md text-label-md hover:bg-surface-variant transition-colors flex justify-center items-center gap-xs">
+<span class="material-symbols-outlined text-[18px]" data-icon="refresh">refresh</span>
+                        Reset Filters
+                    </button>
+</div>
+</div>
+</aside>
+<!-- Main Content Area -->
+<div class="flex-grow flex flex-col gap-xl">
+<!-- Dashboard Hero: Potential Savings -->
+<section class="rounded-2xl hero-glass p-xl flex flex-col md:flex-row justify-between items-start md:items-center gap-lg shadow-lg relative overflow-hidden">
+<!-- Decorative background pattern -->
+<div class="absolute inset-0 opacity-10 pointer-events-none" style="background-image: radial-gradient(circle at 2px 2px, white 1px, transparent 0); background-size: 24px 24px;"></div>
+<div class="relative z-10 flex flex-col gap-sm text-white">
+<div class="flex items-center gap-sm">
+<span class="material-symbols-outlined text-secondary-fixed" data-icon="savings">savings</span>
+<h2 class="font-label-md text-label-md text-secondary-fixed uppercase tracking-wider">Estimated Potential Value</h2>
+</div>
+<div class="font-display-lg text-display-lg font-bold">₹ 1,45,000</div>
+<p class="font-body-md text-body-md text-white/80 max-w-md">Based on your current land registry and crop profile, you are highly eligible for 3 active schemes.</p>
+</div>
+<div class="relative z-10 shrink-0">
+<button class="px-lg py-sm rounded-xl bg-[#D4742C] text-white font-label-md text-label-md hover:bg-[#b86121] transition-colors shadow-md flex items-center gap-sm">
+                        Auto-Apply Eligible
+                        <span class="material-symbols-outlined text-[18px]" data-icon="arrow_forward">arrow_forward</span>
+</button>
+</div>
+</section>
+<!-- Grid Header -->
+<div class="flex justify-between items-end border-b border-outline-variant/30 pb-sm">
+<div>
+<h1 class="font-headline-lg text-headline-lg text-on-surface">Available Subsidies</h1>
+<p class="font-body-md text-body-md text-on-surface-variant">Showing 12 matching schemes</p>
+</div>
+<div class="hidden md:flex gap-sm">
+<button class="p-xs rounded bg-surface-container-high text-primary hover:bg-surface-variant transition-colors"><span class="material-symbols-outlined" data-icon="grid_view">grid_view</span></button>
+<button class="p-xs rounded text-outline hover:bg-surface-container transition-colors"><span class="material-symbols-outlined" data-icon="view_list">view_list</span></button>
+</div>
+</div>
+<!-- Bento Grid Layout for Schemes -->
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-lg">
+<!-- Scheme Card 1 (Highly Eligible Detail View) -->
+<article class="bg-surface-container-lowest rounded-2xl p-xl shadow-[0px_4px_20px_rgba(27,67,50,0.08)] border border-surface-variant/50 flex flex-col gap-lg col-span-1 lg:col-span-2 relative overflow-hidden group">
+<div class="absolute top-0 right-0 w-32 h-32 bg-primary-fixed/20 rounded-bl-full -z-10 group-hover:scale-110 transition-transform duration-500"></div>
+<div class="flex flex-col md:flex-row justify-between gap-lg">
+<div class="flex flex-col gap-sm max-w-2xl">
+<div class="flex items-center gap-sm">
+<span class="px-sm py-1 rounded-full bg-secondary-fixed/20 text-secondary font-label-sm text-label-sm flex items-center gap-xs">
+<span class="w-2 h-2 rounded-full bg-secondary"></span> 95% Match
+                                </span>
+<span class="px-sm py-1 rounded-full bg-surface-container text-on-surface-variant font-label-sm text-label-sm">Equipment</span>
+</div>
+<h3 class="font-headline-md text-headline-md text-primary">Pradhan Mantri Krishi Sinchayee Yojana (PMKSY)</h3>
+<p class="font-body-lg text-body-lg text-on-surface-variant">Micro-irrigation subsidy program designed to enhance water use efficiency. You qualify for the maximum bracket based on your recent soil moisture data.</p>
+</div>
+<div class="flex flex-col items-start md:items-end gap-xs shrink-0">
+<div class="font-headline-md text-headline-md text-primary font-bold">Up to ₹50,000</div>
+<div class="font-label-sm text-label-sm text-outline">Closes in 14 days</div>
+</div>
+</div>
+<div class="h-px bg-outline-variant/30 w-full"></div>
+<!-- Detail Data Row -->
+<div class="flex flex-col md:flex-row gap-lg md:gap-2xl">
+<div class="flex flex-col gap-xs flex-1">
+<h4 class="font-label-md text-label-md text-on-surface-variant flex items-center gap-xs">
+<span class="material-symbols-outlined text-[16px]" data-icon="check_circle">check_circle</span> Eligibility Reasoning
+                            </h4>
+<ul class="font-body-md text-body-md text-on-surface space-y-1 list-disc list-inside marker:text-primary">
+<li>Land holding &lt; 5 Hectares verified</li>
+<li>Registered as primary cultivator in MH</li>
+<li>Drip irrigation plan drafted (AI generated)</li>
+</ul>
+</div>
+<div class="flex flex-col gap-xs flex-1">
+<h4 class="font-label-md text-label-md text-on-surface-variant flex items-center gap-xs">
+<span class="material-symbols-outlined text-[16px]" data-icon="description">description</span> Required Documents
+                            </h4>
+<div class="flex flex-wrap gap-xs">
+<span class="px-xs py-0.5 rounded bg-surface-container text-on-surface text-sm border border-outline-variant/30">Aadhar</span>
+<span class="px-xs py-0.5 rounded bg-surface-container text-on-surface text-sm border border-outline-variant/30">7/12 Extract</span>
+<span class="px-xs py-0.5 rounded bg-surface-container text-on-surface text-sm border border-outline-variant/30">Bank Details</span>
+</div>
+</div>
+<div class="flex items-center md:items-end shrink-0">
+<button class="px-lg py-sm rounded-xl bg-primary text-white font-label-md text-label-md hover:bg-primary-container transition-colors shadow-md w-full md:w-auto">
+                                Start Application
+                            </button>
+</div>
+</div>
+</article>
+<!-- Standard Cards -->
+<article class="bg-surface-container-lowest rounded-2xl p-lg shadow-[0px_4px_20px_rgba(27,67,50,0.08)] border border-surface-variant/50 flex flex-col gap-md hover:shadow-lg transition-shadow cursor-pointer">
+<div class="flex justify-between items-start mb-xs">
+<span class="px-sm py-1 rounded-full bg-secondary-fixed/20 text-secondary font-label-sm text-label-sm">80% Match</span>
+<span class="material-symbols-outlined text-outline hover:text-primary transition-colors" data-icon="bookmark_border">bookmark_border</span>
+</div>
+<h3 class="font-headline-md text-headline-md text-primary leading-tight">Soil Health Card Scheme</h3>
+<p class="font-body-md text-body-md text-on-surface-variant line-clamp-2">Financial assistance for detailed soil testing and micronutrient recommendations tailored to your specific plot.</p>
+<div class="mt-auto pt-md flex justify-between items-center border-t border-outline-variant/20">
+<div class="font-label-md text-label-md text-primary">Fully Funded</div>
+<span class="text-primary font-label-md text-label-sm flex items-center hover:underline">View Details <span class="material-symbols-outlined text-[16px]" data-icon="chevron_right">chevron_right</span></span>
+</div>
+</article>
+<article class="bg-surface-container-lowest rounded-2xl p-lg shadow-[0px_4px_20px_rgba(27,67,50,0.08)] border border-surface-variant/50 flex flex-col gap-md hover:shadow-lg transition-shadow cursor-pointer">
+<div class="flex justify-between items-start mb-xs">
+<span class="px-sm py-1 rounded-full bg-surface-container text-on-surface-variant font-label-sm text-label-sm">In Progress</span>
+<span class="material-symbols-outlined text-primary" data-icon="bookmark" style="font-variation-settings: 'FILL' 1;">bookmark</span>
+</div>
+<h3 class="font-headline-md text-headline-md text-primary leading-tight">National Food Security Mission</h3>
+<p class="font-body-md text-body-md text-on-surface-variant line-clamp-2">Subsidy for high-yielding variety seeds. Application submitted on Oct 12. Awaiting district approval.</p>
+<!-- Simple Progress Bar -->
+<div class="w-full bg-surface-variant rounded-full h-1.5 mt-sm">
+<div class="bg-[#D4742C] h-1.5 rounded-full" style="width: 60%"></div>
+</div>
+<div class="mt-auto pt-md flex justify-between items-center border-t border-outline-variant/20">
+<div class="font-label-md text-label-md text-on-surface-variant">Step 2 of 3</div>
+<span class="text-primary font-label-md text-label-sm flex items-center hover:underline">Check Status <span class="material-symbols-outlined text-[16px]" data-icon="chevron_right">chevron_right</span></span>
+</div>
+</article>
+</div>
+</div>
+</main>
+<!-- BottomNavBar (Mobile Only) -->
+<nav class="md:hidden fixed bottom-0 w-full z-50 rounded-t-xl bg-surface dark:bg-inverse-surface shadow-[0px_-4px_20px_rgba(27,67,50,0.08)] flex justify-around items-center py-xs pb-safe px-sm">
+<a class="flex flex-col items-center justify-center text-on-surface-variant dark:text-outline-variant hover:bg-surface-container-high transition-all active:scale-95 duration-200 p-2 rounded-lg" href="#">
+<span class="material-symbols-outlined mb-1 text-[24px]" data-icon="home">home</span>
+<span class="font-label-sm text-label-sm">Home</span>
+</a>
+<a class="flex flex-col items-center justify-center bg-secondary-container dark:bg-on-secondary-fixed-variant text-on-secondary-container dark:text-secondary-fixed rounded-full px-5 py-1 transition-all active:scale-95 duration-200" href="#">
+<span class="material-symbols-outlined mb-1 text-[24px]" data-icon="smart_toy">smart_toy</span>
+<span class="font-label-sm text-label-sm">AI Assistant</span>
+</a>
+<a class="flex flex-col items-center justify-center text-on-surface-variant dark:text-outline-variant hover:bg-surface-container-high transition-all active:scale-95 duration-200 p-2 rounded-lg" href="#">
+<span class="material-symbols-outlined mb-1 text-[24px]" data-icon="leaderboard">leaderboard</span>
+<span class="font-label-sm text-label-sm">Analytics</span>
+</a>
+<a class="flex flex-col items-center justify-center text-on-surface-variant dark:text-outline-variant hover:bg-surface-container-high transition-all active:scale-95 duration-200 p-2 rounded-lg" href="#">
+<span class="material-symbols-outlined mb-1 text-[24px]" data-icon="map">map</span>
+<span class="font-label-sm text-label-sm">Maps</span>
+</a>
+</nav>
+</body></html>

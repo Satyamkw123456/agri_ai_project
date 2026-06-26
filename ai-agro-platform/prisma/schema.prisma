@@ -1,0 +1,110 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client-js"
+  engineType = "library"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id         String   @id @default(cuid())
+  phone      String   @unique
+  name       String?
+  village    String?
+  taluka     String?
+  district   String?
+  state      String?
+  language   String   @default("en")
+  role       String   @default("farmer")
+  farmSize   Float?
+  mainCrops  String?
+  notificationsEnabled Boolean @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
+model Otp {
+  id         String   @id @default(cuid())
+  phone      String
+  otp        String
+  expiresAt  DateTime
+  verified   Boolean  @default(false)
+  createdAt  DateTime @default(now())
+
+  @@index([phone])
+}
+
+model MandiPrice {
+  id        String   @id @default(cuid())
+  commodity String
+  price     Float
+  district  String
+  state     String
+  market    String
+  updatedAt DateTime @updatedAt
+  createdAt DateTime @default(now())
+
+  @@unique([district, market, commodity])
+}
+
+model FertilizerRecord {
+  id           String   @id @default(cuid())
+  userId       String
+  nitrogen     Float
+  phosphorus   Float
+  potassium    Float
+  ph           Float
+  rawAIResponse String
+  soilType     String
+  cropType     String
+  growthStage  String
+  state        String
+  
+  createdAt    DateTime @default(now())
+
+  @@index([userId])
+}
+
+model Scan {
+  id                String   @id @default(cuid())
+  userId            String
+  imagePath         String?
+  cropType          String
+  diseaseName       String
+  severity          String   // e.g. "Low", "Medium", "High"
+  confidence        Float
+  recommendedAction String?
+  createdAt         DateTime @default(now())
+
+  @@index([userId])
+}
+
+model FarmPlot {
+  id        String   @id @default(cuid())
+  userId    String
+  name      String
+  cropType  String
+  area      Float
+  polygon   String   // GeoJSON format
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+model PushSubscription {
+  id        String   @id @default(cuid())
+  userId    String
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
