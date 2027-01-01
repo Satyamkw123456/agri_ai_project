@@ -5,14 +5,25 @@ import Link from 'next/link';
 import {
   LineChart, Line, BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid,
 } from 'recharts';
-import { RefreshCw, FileSpreadsheet } from 'lucide-react';
+import { RefreshCw, FileSpreadsheet, Download } from 'lucide-react';
 import { apiService } from '@/services/apiService';
+import { downloadBlob } from '@/lib/browserUtils';
 import {
-  PageHeader, DSCard, DSCardHeader, DSCardContent, DSButton, StatCard, Select, Input, InfoBanner, ErrorBanner, LoadingSkeleton,
+  PageHeader, DSCard, DSCardHeader, DSCardContent, DSButton, StatCard, Select, Input, InfoBanner, ErrorBanner, LoadingSkeleton, useToast,
 } from '@/components/ui/primitives';
 
 interface AnalyticsPayload {
   generatedAt: string;
+  previousPeriod?: {
+    days: number;
+    from: string;
+    to: string;
+    newUsers: number;
+    totalScans: number;
+    trackedEvents: number;
+    yieldEstimatorSaves: number;
+    calendarEventsCreated: number;
+  };
   definitions: { activeUsers: string; scanCompletionRate: string; observedVsConfirmed: string };
   userAnalytics: {
     newUsers: number;
@@ -58,15 +69,65 @@ interface AnalyticsPayload {
   };
 }
 
-const COLORS = ['#0E4D5C', '#237A3B', '#3FA34D', '#C26B2B', '#D9A441', '#1D74A8'];
+const COLORS = ['#0E4D5C', '#237A3B', '#3FA34D', '#D9A441', '#1D74A8', '#496168'];
+
+function csvCell(v: unknown): string {
+  const s = String(v ?? '');
+  const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+  return `"${safe.replace(/"/g, '""')}"`;
+}
+
+function formatComparison(current: number, previous: number | undefined, days: string): string {
+  if (typeof previous !== 'number') return `vs prior ${days}d: unavailable`;
+  if (previous === 0) return current > 0 ? `+${current} (no prior ${days}d baseline)` : `0 vs 0 in prior ${days}d`;
+  const diff = current - previous;
+  const pct = Number(((diff / previous) * 100).toFixed(1));
+  return `${diff >= 0 ? '+' : ''}${diff} (${pct >= 0 ? '+' : ''}${pct}% vs prior ${days}d)`;
+}
 
 export default function AdminAnalyticsPage() {
+  const { notify } = useToast();
   const [days, setDays] = useState('30');
   const [region, setRegion] = useState('');
   const [crop, setCrop] = useState('');
   const [data, setData] = useState<AnalyticsPayload | null>(null);
   const [loading, setLoading] = useState(true);
+  const [exportingCsv, setExportingCsv] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const exportSnapshotCsv = () => {
+    if (!data) return;
+    setExportingCsv(true);
+    try {
+      const rows: unknown[][] = [
+        ['Section', 'Metric', 'Value', 'Previous Period', 'Window / Filter'],
+        ['Users', 'New Users', data.userAnalytics.newUsers, data.previousPeriod?.newUsers ?? '', `${days}d | region=${region || 'ALL'} | crop=${crop || 'ALL'}`],
+        ['Users', 'DAU', data.userAnalytics.dau, '', '24h'],
+        ['Users', 'WAU', data.userAnalytics.wau, '', '7d'],
+        ['Users', 'MAU', data.userAnalytics.mau, '', '30d'],
+        ['Agriculture', 'Active Farms', data.agriculturalAnalytics.activeFarms, '', `${days}d`],
+        ['Agriculture', 'Total Scans', data.agriculturalAnalytics.totalScans, data.previousPeriod?.totalScans ?? '', `${days}d`],
+        ['Agriculture', 'Scan Completion Rate (%)', data.agriculturalAnalytics.scanCompletionRatePercent ?? '', '', `${days}d`],
+        ['Agriculture', 'Yield Estimates Saved', data.agriculturalAnalytics.yieldEstimatorSaves, data.previousPeriod?.yieldEstimatorSaves ?? '', `${days}d`],
+        ['Agriculture', 'Calendar Events Created', data.agriculturalAnalytics.calendarEventsCreated, data.previousPeriod?.calendarEventsCreated ?? '', `${days}d`],
+        ['Product', 'Tracked Events', data.productAnalytics.trackedEvents, data.previousPeriod?.trackedEvents ?? '', `${days}d`],
+        ['System', 'API Requests', data.systemAnalytics.totalRequests, '', 'runtime'],
+        ['System', 'Error Rate (%)', data.systemAnalytics.errorRatePercent, '', 'runtime'],
+        ['System', 'Avg Latency (ms)', data.systemAnalytics.avgLatencyMs, '', 'runtime'],
+        ['System', 'P95 Latency (ms)', data.systemAnalytics.p95LatencyMs, '', 'runtime'],
+        ...data.agriculturalAnalytics.byCrop.map((c) => ['Crop Scans', c.crop, c.count, '', `${days}d`]),
+        ...data.userAnalytics.byRegion.map((r) => ['Region Users', r.state, r.count, '', `${days}d`]),
+      ];
+      const csv = `\uFEFF${rows.map((r) => r.map(csvCell).join(',')).join('\r\n')}`;
+      const ok = downloadBlob(
+        new Blob([csv], { type: 'text/csv;charset=utf-8' }),
+        `satyam-analytics-${days}d-${new Date().toISOString().slice(0, 10)}.csv`
+      );
+      notify(ok ? 'Analytics CSV downloaded.' : 'Could not download CSV file.', ok ? 'success' : 'error');
+    } finally {
+      setExportingCsv(false);
+    }
+  };
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -91,7 +152,10 @@ export default function AdminAnalyticsPage() {
         actions={
           <>
             <DSButton size="sm" variant="outline" onClick={load}><RefreshCw className="w-4 h-4" /> Refresh</DSButton>
-            <Link href="/admin/reports"><DSButton size="sm"><FileSpreadsheet className="w-4 h-4" /> Export Data</DSButton></Link>
+            <DSButton size="sm" variant="outline" onClick={exportSnapshotCsv} disabled={!data || exportingCsv} loading={exportingCsv}>
+              <Download className="w-4 h-4" /> Export CSV
+            </DSButton>
+            <Link href="/admin/reports"><DSButton size="sm"><FileSpreadsheet className="w-4 h-4" /> Export Center</DSButton></Link>
           </>
         }
       />
@@ -120,9 +184,23 @@ export default function AdminAnalyticsPage() {
           </InfoBanner>
 
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <StatCard label="DAU / WAU / MAU" value={`${data.userAnalytics.dau} / ${data.userAnalytics.wau} / ${data.userAnalytics.mau}`} sublabel={`+${data.userAnalytics.newUsers} new users in ${days}d`} />
-            <StatCard label="Scan Completion Rate" value={data.agriculturalAnalytics.scanCompletionRatePercent != null ? `${data.agriculturalAnalytics.scanCompletionRatePercent}%` : '—'} sublabel={`${data.agriculturalAnalytics.totalScans} total scans`} tone="info" />
-            <StatCard label="Product Events" value={data.productAnalytics.trackedEvents} sublabel={`${data.agriculturalAnalytics.calendarEventsCreated} events · ${data.agriculturalAnalytics.yieldEstimatorSaves} saved yields`} tone="amber" />
+            <StatCard
+              label="DAU / WAU / MAU"
+              value={`${data.userAnalytics.dau} / ${data.userAnalytics.wau} / ${data.userAnalytics.mau}`}
+              sublabel={`+${data.userAnalytics.newUsers} new users · ${formatComparison(data.userAnalytics.newUsers, data.previousPeriod?.newUsers, days)}`}
+            />
+            <StatCard
+              label="Scan Completion Rate"
+              value={data.agriculturalAnalytics.scanCompletionRatePercent != null ? `${data.agriculturalAnalytics.scanCompletionRatePercent}%` : '—'}
+              sublabel={`${data.agriculturalAnalytics.totalScans} scans · ${formatComparison(data.agriculturalAnalytics.totalScans, data.previousPeriod?.totalScans, days)}`}
+              tone="info"
+            />
+            <StatCard
+              label="Product Events"
+              value={data.productAnalytics.trackedEvents}
+              sublabel={`${formatComparison(data.productAnalytics.trackedEvents, data.previousPeriod?.trackedEvents, days)}`}
+              tone="amber"
+            />
             <StatCard label="API Latency (Avg / P95)" value={`${data.systemAnalytics.avgLatencyMs} / ${data.systemAnalytics.p95LatencyMs} ms`} sublabel={`Error rate: ${data.systemAnalytics.errorRatePercent}% (${data.systemAnalytics.totalRequests} req)`} />
           </div>
 

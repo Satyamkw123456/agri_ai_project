@@ -1108,6 +1108,8 @@ router.get('/analytics', requirePermission('analytics:view'), async (req, res, n
     const since24h = new Date(Date.now() - 86400000);
     const since7d = new Date(Date.now() - 7 * 86400000);
     const since30d = new Date(Date.now() - 30 * 86400000);
+    const prevTo = new Date(from.getTime() - 1);
+    const prevFrom = new Date(from.getTime() - days * 86400000);
 
     const [
       users,
@@ -1119,6 +1121,11 @@ router.get('/analytics', requirePermission('analytics:view'), async (req, res, n
       yieldCount,
       calendarCount,
       farms,
+      prevUsersCount,
+      prevScansCount,
+      prevEventsCount,
+      prevYieldCount,
+      prevCalendarCount,
     ] = await Promise.all([
       prisma.user.findMany({
         where: {
@@ -1151,6 +1158,27 @@ router.get('/analytics', requirePermission('analytics:view'), async (req, res, n
         where: { status: 'active', ...(crop && { cropType: { contains: crop, mode: 'insensitive' } }) },
         select: { cropType: true, createdAt: true, user: { select: { state: true } } },
       }),
+      prisma.user.count({
+        where: {
+          createdAt: { gte: prevFrom, lte: prevTo },
+          ...(region && { state: { contains: region, mode: 'insensitive' } }),
+        },
+      }),
+      prisma.scan.count({
+        where: {
+          createdAt: { gte: prevFrom, lte: prevTo },
+          ...(crop && { cropType: { contains: crop, mode: 'insensitive' } }),
+        },
+      }),
+      prisma.analyticsEvent.count({
+        where: {
+          createdAt: { gte: prevFrom, lte: prevTo },
+          ...(region && { region: { contains: region, mode: 'insensitive' } }),
+          ...(crop && { crop: { contains: crop, mode: 'insensitive' } }),
+        },
+      }),
+      prisma.yieldEstimate.count({ where: { createdAt: { gte: prevFrom, lte: prevTo } } }),
+      prisma.calendarEvent.count({ where: { createdAt: { gte: prevFrom, lte: prevTo } } }),
     ]);
 
     const languageMap = {};
@@ -1187,10 +1215,25 @@ router.get('/analytics', requirePermission('analytics:view'), async (req, res, n
     });
 
     const config = getConfig();
+    const aiStatus = getAiStatus();
+    const hasConfiguredAi =
+      String(aiStatus.primary || '').startsWith('configured') ||
+      String(aiStatus.vision || '').startsWith('configured') ||
+      String(aiStatus.fallback || '').startsWith('configured');
     const mappedFarmsCount = await prisma.farm.count({ where: { status: 'active', polygon: { not: null } } });
 
     res.json({
       window: { from: from.toISOString(), to: to.toISOString(), days },
+      previousPeriod: {
+        from: prevFrom.toISOString(),
+        to: prevTo.toISOString(),
+        days,
+        newUsers: prevUsersCount,
+        totalScans: prevScansCount,
+        trackedEvents: prevEventsCount,
+        yieldEstimatorSaves: prevYieldCount,
+        calendarEventsCreated: prevCalendarCount,
+      },
       generatedAt: new Date().toISOString(),
       definitions: {
         activeUsers: 'Distinct accounts whose lastActiveAt falls within 24h (DAU), 7d (WAU), or 30d (MAU).',
@@ -1229,7 +1272,7 @@ router.get('/analytics', requirePermission('analytics:view'), async (req, res, n
       integrationAvailability: {
         weather: config.openWeatherApiKey ? 'configured' : 'unconfigured',
         market: config.agmarknetApiKey ? 'configured' : 'unconfigured',
-        ai: config.aiMockMode ? 'mock_mode' : 'configured',
+        ai: config.aiMockMode ? 'mock_mode' : hasConfiguredAi ? 'configured' : 'unconfigured',
         storage: config.storage.driver,
         sms: config.sms.provider,
       },

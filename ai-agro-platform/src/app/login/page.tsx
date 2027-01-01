@@ -731,8 +731,8 @@ export default function LoginPage() {
                 {t('auth.login.register', 'Create Account')}
               </Link>
             </span>
-            <Link href="/admin/login" className="text-[#496168] hover:text-[#0E4D5C] font-medium hover:underline">
-              Staff Portal →
+            <Link href="/privacy" className="text-[#496168] hover:text-[#0E4D5C] font-medium hover:underline">
+              {t('navbar.privacy', 'Privacy Policy')}
             </Link>
           </div>
         </div>

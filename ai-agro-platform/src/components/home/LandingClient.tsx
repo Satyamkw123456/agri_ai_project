@@ -190,7 +190,8 @@ export function LandingClient() {
               <span>{t('hero.badge', 'Built for Indian Smallholder Farmers & Agronomists')}</span>
             </div>
             <h1 className="text-3xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight leading-[1.1] mb-5">
-              {t('hero.title', 'Smarter Farming')}{' '}
+              {t('hero.title', 'Smarter Farming')}
+              <br className="hidden sm:block" />{' '}
               <span className="text-[#7CE063]">{t('hero.titleHighlight', 'Starts Here')}</span>
             </h1>
             <p className="text-base sm:text-xl text-[#E3F1F4] leading-relaxed max-w-2xl mb-8">
