@@ -1,89 +1,66 @@
-"use client";
-
-import Link from "next/link";
-import { Facebook, Twitter, Linkedin, Instagram } from "lucide-react";
-import { useRef, useState } from "react";
+import Link from 'next/link';
+import { Mail, Phone, MapPin } from 'lucide-react';
+import { SatyamLogo } from '@/components/brand/SatyamLogo';
 
 export function Footer() {
-  const footerRef = useRef<HTMLElement>(null);
-  const [mousePosition, setMousePosition] = useState({ x: 0, y: 0 });
-  const [isHovered, setIsHovered] = useState(false);
-
-  const handleMouseMove = (e: React.MouseEvent<HTMLElement>) => {
-    if (!footerRef.current) return;
-    const rect = footerRef.current.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
-    setMousePosition({ x, y });
-  };
-
   return (
-    <footer 
-      ref={footerRef}
-      onMouseMove={handleMouseMove}
-      onMouseEnter={() => setIsHovered(true)}
-      onMouseLeave={() => setIsHovered(false)}
-      className="relative bg-[#111111] text-white overflow-hidden"
-    >
-      {/* Dynamic Glowing Spotlight */}
-      <div 
-        className="pointer-events-none absolute inset-0 z-0 transition-opacity duration-500 ease-out"
-        style={{
-          opacity: isHovered ? 1 : 0,
-          background: `radial-gradient(800px circle at ${mousePosition.x}px ${mousePosition.y}px, rgba(34,197,94,0.15), transparent 40%)`
-        }}
-      />
-      
-      {/* Glassmorphic Content Container */}
-      <div className="relative z-10 w-full h-full pt-16 pb-8 backdrop-blur-2xl bg-white/5 border-t border-white/10">
-        <div className="container-custom">
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-12 mb-12 relative z-20">
-            {/* Col 1 */}
-            <div>
-              <h4 className="text-xl md:text-2xl mb-4 text-white font-bold tracking-tight drop-shadow-sm">Satyam Agrotech</h4>
-              <p className="text-body text-gray-300 leading-relaxed font-medium">
-                Empowering farmers with intelligent crop insights, market access, and weather precision.
-              </p>
+    <footer className="bg-[#081E26] text-white border-t border-[#0E4D5C]">
+      <div className="container-custom py-14">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-10 pb-10 border-b border-white/15">
+          <div>
+            <div className="mb-4">
+              <SatyamLogo variant="footer" dark href="/" />
             </div>
-            {/* Col 2 */}
-            <div>
-              <h4 className="text-xl md:text-2xl font-bold mb-4 text-white drop-shadow-sm tracking-tight">Platform</h4>
-              <ul className="space-y-3 font-medium">
-                <li><Link href="/solutions" className="text-gray-300 hover:text-white transition-colors">AI Crop Advisory</Link></li>
-                <li><Link href="/solutions" className="text-gray-300 hover:text-white transition-colors">Soil Health</Link></li>
-                <li><Link href="/features" className="text-gray-300 hover:text-white transition-colors">Weather Intelligence</Link></li>
-                <li><Link href="/features" className="text-gray-300 hover:text-white transition-colors">Market Prices</Link></li>
-              </ul>
-            </div>
-            {/* Col 3 */}
-            <div>
-              <h4 className="text-xl md:text-2xl font-bold mb-4 text-white drop-shadow-sm tracking-tight">Company</h4>
-              <ul className="space-y-3 font-medium">
-                <li><Link href="/about" className="text-gray-300 hover:text-white transition-colors">About Us</Link></li>
-                <li><Link href="/impact" className="text-gray-300 hover:text-white transition-colors">Our Impact</Link></li>
-                <li><Link href="/contact" className="text-gray-300 hover:text-white transition-colors">Contact</Link></li>
-              </ul>
-            </div>
-            {/* Col 4 */}
-            <div>
-              <h4 className="text-xl md:text-2xl font-bold mb-4 text-white drop-shadow-sm tracking-tight">Contact</h4>
-              <ul className="space-y-3 text-gray-300 text-body font-medium">
-                <li>satyamagriinfo.in</li>
-                <li>+91 9284456077</li>
-                <li>Pune, India</li>
-              </ul>
-            </div>
+            <p className="text-sm text-[#D4ECF2] leading-relaxed">
+              Practical agricultural intelligence for Indian farmers, extension experts, and platform operations — combining crop screening, weather forecasts, mandi rates, and organized farm records.
+            </p>
           </div>
 
-          <div className="pt-8 border-t border-white/10 flex flex-col md:flex-row justify-between items-center space-y-4 md:space-y-0 relative z-20">
-            <p className="text-body text-gray-400 text-sm font-medium">© {new Date().getFullYear()} Satyam Agrotech. All rights reserved.</p>
-            <div className="flex space-x-6 text-gray-300">
-              <Link href="#" className="hover:text-white hover:scale-110 transition-all drop-shadow-md"><Facebook size={20} /></Link>
-              <Link href="#" className="hover:text-white hover:scale-110 transition-all drop-shadow-md"><Twitter size={20} /></Link>
-              <Link href="#" className="hover:text-white hover:scale-110 transition-all drop-shadow-md"><Linkedin size={20} /></Link>
-              <Link href="#" className="hover:text-white hover:scale-110 transition-all drop-shadow-md"><Instagram size={20} /></Link>
-            </div>
+          <div>
+            <h3 className="text-xs font-bold uppercase tracking-widest text-[#9EC9D2] mb-4">Platform</h3>
+            <ul className="space-y-2.5 text-sm text-[#E6F1F3]">
+              <li><Link href="/solutions" className="hover:text-white hover:underline">Solutions</Link></li>
+              <li><Link href="/features" className="hover:text-white hover:underline">AI Features</Link></li>
+              <li><Link href="/impact" className="hover:text-white hover:underline">Our Approach</Link></li>
+              <li><Link href="/login" className="hover:text-white hover:underline">Sign In</Link></li>
+              <li><Link href="/register" className="hover:text-white hover:underline">Create Account</Link></li>
+            </ul>
           </div>
+
+          <div>
+            <h3 className="text-xs font-bold uppercase tracking-widest text-[#9EC9D2] mb-4">Resources & Legal</h3>
+            <ul className="space-y-2.5 text-sm text-[#E6F1F3]">
+              <li><Link href="/about" className="hover:text-white hover:underline">About Us</Link></li>
+              <li><Link href="/help" className="hover:text-white hover:underline">Help & FAQ</Link></li>
+              <li><Link href="/contact" className="hover:text-white hover:underline">Contact Support</Link></li>
+              <li><Link href="/privacy" className="hover:text-white hover:underline">Privacy Policy</Link></li>
+              <li><Link href="/terms" className="hover:text-white hover:underline">Terms of Use</Link></li>
+              <li><Link href="/account/delete" className="hover:text-white hover:underline">Delete Account</Link></li>
+            </ul>
+          </div>
+
+          <div>
+            <h3 className="text-xs font-bold uppercase tracking-widest text-[#9EC9D2] mb-4">Contact</h3>
+            <ul className="space-y-3 text-sm text-[#E6F1F3]">
+              <li className="flex items-center gap-2.5">
+                <Mail className="w-4 h-4 text-[#9EC9D2] shrink-0" />
+                <span>info@satyamagrotech.in</span>
+              </li>
+              <li className="flex items-center gap-2.5">
+                <Phone className="w-4 h-4 text-[#9EC9D2] shrink-0" />
+                <span>+91 9284456077</span>
+              </li>
+              <li className="flex items-start gap-2.5">
+                <MapPin className="w-4 h-4 text-[#9EC9D2] shrink-0 mt-0.5" />
+                <span>Pune, Maharashtra, India</span>
+              </li>
+            </ul>
+          </div>
+        </div>
+
+        <div className="pt-6 flex flex-col sm:flex-row justify-between items-center gap-3 text-xs text-[#B4D3DA]">
+          <p>© {new Date().getFullYear()} Satyam Agrotech. All rights reserved.</p>
+          <p>AI outputs provide preliminary guidance only. Confirm critical field decisions with your local KVK or agronomist.</p>
         </div>
       </div>
     </footer>

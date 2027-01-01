@@ -1,230 +1,287 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useTranslation } from 'react-i18next';
-import { LayoutDashboard, FlaskConical, ShoppingCart, Settings, LogOut, CloudSun, Bug, CalendarDays, LineChart, Landmark, Map as MapIcon, MessageSquare, Shield, History, Menu, X, Bot } from 'lucide-react';
+import {
+  LayoutDashboard,
+  Camera,
+  History,
+  Bot,
+  CalendarDays,
+  LineChart,
+  Map as MapIcon,
+  CloudSun,
+  ShoppingCart,
+  FlaskConical,
+  Bug,
+  Landmark,
+  Settings,
+  LogOut,
+  Menu,
+  X,
+  HelpCircle,
+  Shield,
+} from 'lucide-react';
 import { clsx } from 'clsx';
 import { useAppSelector, useAppDispatch } from '@/store/hooks';
 import { logoutUser } from '@/store/authSlice';
-import { useRouter } from 'next/navigation';
-import { motion } from 'framer-motion';
-import { ease } from '@/lib/motion';
+import { SatyamLogo } from '@/components/brand/SatyamLogo';
 
+/**
+ * Farmer Application Navigation (Farmer-Only)
+ *
+ * Intentionally excludes ALL administrator navigation, buttons, or role switchers
+ * so the farmer workspace (and future Android APK/AAB) remains strictly farmer-only.
+ */
 export function Sidebar() {
-    const pathname = usePathname();
-    const { t } = useTranslation();
-    const { user } = useAppSelector((state) => state.auth);
-    const dispatch = useAppDispatch();
-    const router = useRouter();
+  const pathname = usePathname();
+  const router = useRouter();
+  const { t } = useTranslation();
+  const { user } = useAppSelector((state) => state.auth);
+  const dispatch = useAppDispatch();
+  const [drawerOpen, setDrawerOpen] = useState(false);
 
-    const [drawerOpen, setDrawerOpen] = useState(false);
-    const [isHovered, setIsHovered] = useState(false);
-
-    const handleLogout = () => {
-        dispatch(logoutUser());
-        router.push('/login');
+  useEffect(() => {
+    if (!drawerOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setDrawerOpen(false);
     };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [drawerOpen]);
 
-    const linkGroups = [
-        {
-            label: 'AI Tools',
-            links: [
-                { name: 'Crop AI', shortName: 'Crop AI', href: '/dashboard/crop-ai', icon: Bot },
-                { name: 'Crop Calendar', shortName: 'Calendar', href: '/dashboard/calendar', icon: CalendarDays },
-            ]
-        },
-        {
-            label: 'Farm Data',
-            links: [
-                { name: t('dashboard.nav.home') || 'Dashboard', shortName: 'Home', href: '/dashboard', icon: LayoutDashboard },
-                { name: 'Scan History', shortName: 'History', href: '/dashboard/scan-history', icon: History },
-                { name: 'Yield Estimator', shortName: 'Yield', href: '/dashboard/yield', icon: LineChart },
-                { name: 'Farm Mapping', shortName: 'Farms', href: '/dashboard/farms', icon: MapIcon },
-                { name: 'Govt Schemes', shortName: 'Schemes', href: '/dashboard/schemes', icon: Landmark },
-            ]
-        },
-        {
-            label: 'Market & Info',
-            links: [
-                { name: t('dashboard.market.title') || 'Market Prices', shortName: 'Market', href: '/dashboard/market', icon: ShoppingCart },
-                { name: t('dashboard.weatherPage.pageTitle') || 'Weather', shortName: 'Weather', href: '/dashboard/weather', icon: CloudSun },
-                ...(user?.role === 'admin' ? [{ name: 'Admin Panel', shortName: 'Admin', href: '/dashboard/admin', icon: Shield }] : []),
-                { name: t('dashboard.nav.settings') || 'Settings', shortName: 'Settings', href: '/dashboard/settings', icon: Settings },
-            ]
-        }
-    ];
+  const handleLogout = async () => {
+    await dispatch(logoutUser());
+    router.replace('/login');
+  };
 
-    const allLinks = linkGroups.flatMap(g => g.links);
-    const BOTTOM_NAV = allLinks.filter(l => ['/dashboard', '/dashboard/chat', '/dashboard/disease-detect', '/dashboard/weather', '/dashboard/market'].includes(l.href));
+  const groups = [
+    {
+      label: t('dashboard.groups.overview', 'Overview'),
+      links: [
+        { name: t('dashboard.nav.home', 'Home'), href: '/dashboard', icon: LayoutDashboard },
+        { name: t('dashboard.nav.cropAi', 'Crop AI'), href: '/dashboard/disease-detect', icon: Camera },
+        { name: t('dashboard.nav.scanHistory', 'Scan History'), href: '/dashboard/scan-history', icon: History },
+        { name: t('dashboard.nav.advisor', 'Kisan AI Advisor'), href: '/dashboard/crop-ai', icon: Bot },
+      ],
+    },
+    {
+      label: t('dashboard.groups.planning', 'Farm Planning'),
+      links: [
+        { name: t('dashboard.nav.farms', 'My Farms'), href: '/dashboard/farms', icon: MapIcon },
+        { name: t('dashboard.nav.calendar', 'Calendar'), href: '/dashboard/calendar', icon: CalendarDays },
+        { name: t('dashboard.nav.yield', 'Yield Estimator'), href: '/dashboard/yield', icon: LineChart },
+        { name: t('dashboard.nav.fertilizer', 'Fertilizer & Soil'), href: '/dashboard/fertilizer', icon: FlaskConical },
+        { name: t('dashboard.nav.pest', 'Pest Monitoring'), href: '/dashboard/pest', icon: Bug },
+      ],
+    },
+    {
+      label: t('dashboard.groups.intelligence', 'Intelligence'),
+      links: [
+        { name: t('dashboard.nav.weather', 'Weather'), href: '/dashboard/weather', icon: CloudSun },
+        { name: t('dashboard.nav.market', 'Market Prices'), href: '/dashboard/market', icon: ShoppingCart },
+        { name: t('dashboard.nav.schemes', 'Govt Schemes'), href: '/dashboard/schemes', icon: Landmark },
+        { name: t('dashboard.nav.settings', 'Settings'), href: '/dashboard/settings', icon: Settings },
+      ],
+    },
+  ];
 
-    return (
-        <>
-            {/* Desktop Sidebar */}
-            <motion.aside
-                initial={{ width: 80 }}
-                animate={{ width: isHovered ? 256 : 80 }}
-                transition={{ type: "spring", damping: 20, stiffness: 200 }}
-                onMouseEnter={() => setIsHovered(true)}
-                onMouseLeave={() => setIsHovered(false)}
-                className="fixed left-4 top-24 bottom-4 z-40 hidden lg:flex flex-col glass-panel shadow-2xl rounded-3xl border border-white/20 bg-white/10 backdrop-blur-xl overflow-hidden"
-            >
-                <div className="flex-1 py-6 overflow-y-auto overflow-x-hidden flex flex-col [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
-                    <div className="mb-6 px-6 whitespace-nowrap overflow-hidden">
-                        <motion.h2 
-                            initial={{ opacity: 0 }}
-                            animate={{ opacity: isHovered ? 1 : 0 }}
-                            className="text-xs font-bold uppercase tracking-widest text-white/70"
-                        >
-                            Navigation
-                        </motion.h2>
-                    </div>
-                    
-                    <div className="font-medium flex-1">
-                        {linkGroups.map((group, groupIdx) => (
-                            <div key={group.label} className={groupIdx > 0 ? "mt-6" : ""}>
-                                <div className="mb-2 px-6 whitespace-nowrap overflow-hidden h-4">
-                                    <motion.div 
-                                        initial={{ opacity: 0 }}
-                                        animate={{ opacity: isHovered ? 1 : 0 }}
-                                        className="text-[10px] tracking-widest text-white/50 uppercase"
-                                    >
-                                        {group.label}
-                                    </motion.div>
-                                </div>
-                                <ul className="space-y-1 px-3">
-                                    {group.links.map((link) => {
-                                        const Icon = link.icon;
-                                        const isActive = pathname === link.href;
-                                        return (
-                                            <li key={link.href} className="relative">
-                                                <Link
-                                                    href={link.href}
-                                                    className={clsx(
-                                                        'flex items-center rounded-xl p-3 transition-all duration-300 group',
-                                                        isActive
-                                                            ? 'bg-white/20 text-white shadow-[0_4px_12px_rgba(0,0,0,0.1)] border border-white/20'
-                                                            : 'text-white/70 hover:bg-white/10 hover:text-white'
-                                                    )}
-                                                >
-                                                    <div className="flex items-center justify-center min-w-lg">
-                                                        <Icon className={clsx('h-5 w-5 transition-transform duration-300 group-hover:scale-110', isActive ? 'text-white' : 'text-white/70')} />
-                                                    </div>
-                                                    <motion.span 
-                                                        initial={{ opacity: 0, x: -10 }}
-                                                        animate={{ opacity: isHovered ? 1 : 0, x: isHovered ? 0 : -10 }}
-                                                        transition={{ duration: 0.2 }}
-                                                        className="ml-4 whitespace-nowrap font-semibold tracking-wide"
-                                                    >
-                                                        {link.name}
-                                                    </motion.span>
-                                                </Link>
-                                                {isActive && isHovered && (
-                                                    <motion.div 
-                                                        layoutId="sidebar-active-pill"
-                                                        className="absolute -left-3 top-1/2 -translate-y-1/2 h-8 w-1.5 rounded-r-full bg-white shadow-[0_0_8px_rgba(255,255,255,0.8)]" 
-                                                    />
-                                                )}
-                                            </li>
-                                        );
-                                    })}
-                                </ul>
-                                {groupIdx < linkGroups.length - 1 && <hr className="mt-4 border-white/10 mx-6" />}
-                            </div>
-                        ))}
-                    </div>
+  // Android-first primary bottom destinations: Home, Farms, Scan, Advisor, More
+  const bottomNav = [
+    { short: t('dashboard.nav.home', 'Home'), href: '/dashboard', icon: LayoutDashboard },
+    { short: t('dashboard.nav.farms', 'Farms'), href: '/dashboard/farms', icon: MapIcon },
+    { short: t('dashboard.nav.scanShort', 'Scan'), href: '/dashboard/disease-detect', icon: Camera },
+    { short: t('dashboard.nav.advisorShort', 'Advisor'), href: '/dashboard/crop-ai', icon: Bot },
+  ];
 
-                    <div className="mt-auto pt-4 px-3 w-full">
-                        <div className={clsx("rounded-2xl transition-all duration-300 border border-white/10 overflow-hidden", isHovered ? "bg-white/10 p-4 shadow-lg" : "bg-transparent p-2 flex justify-center")}>
-                            <div className="flex items-center gap-3 w-full">
-                                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-linear-to-br from-white/30 to-white/10 text-white shadow-inner font-bold border border-white/20">
-                                    {user?.name?.charAt(0) || 'U'}
-                                </div>
-                                <motion.div 
-                                    initial={{ opacity: 0 }}
-                                    animate={{ opacity: isHovered ? 1 : 0 }}
-                                    className="whitespace-nowrap overflow-hidden"
-                                >
-                                    <p className="text-sm font-bold text-white truncate">{user?.name || 'User'}</p>
-                                    <p className="text-xs text-white/60 truncate">{user?.village || user?.district || user?.state || 'Farmer'}</p>
-                                </motion.div>
-                            </div>
-                            
-                            <motion.button
-                                initial={{ opacity: 0, height: 0, marginTop: 0 }}
-                                animate={{ opacity: isHovered ? 1 : 0, height: isHovered ? 'auto' : 0, marginTop: isHovered ? 12 : 0 }}
-                                onClick={handleLogout}
-                                className="flex w-full items-center justify-center gap-2 rounded-xl py-2.5 text-xs font-bold text-red-400 hover:bg-red-500/20 hover:text-red-300 transition-all border border-transparent hover:border-red-500/30 overflow-hidden"
-                            >
-                                <LogOut className="h-4 w-4 shrink-0" />
-                                <span className="whitespace-nowrap">Logout</span>
-                            </motion.button>
-                        </div>
-                    </div>
-                </div>
-            </motion.aside>
+  return (
+    <>
+      {/* Desktop Fixed Sidebar — Ocean-Teal Deep */}
+      <aside
+        aria-label="Farmer workspace navigation"
+        className="hidden lg:flex fixed inset-y-0 left-0 w-64 bg-[#081E26] text-white flex-col border-r border-[#0D3B46] z-40"
+      >
+        <div className="h-[72px] px-4 flex flex-col justify-center gap-0.5 border-b border-white/10 shrink-0">
+          <SatyamLogo variant="sidebar" dark href="/dashboard" priority />
+          <span className="pl-[46px] text-[9px] font-semibold uppercase tracking-[0.22em] text-[#49B6D6]">
+            {t('brand.farmerApp', 'Farmer App')}
+          </span>
+        </div>
 
-            {/* Mobile Bottom Navigation */}
-            <div className="lg:hidden fixed bottom-0 left-0 w-full bg-white border-t border-gray-200 z-50 flex justify-around items-center py-2 px-1 pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_10px_rgba(0,0,0,0.05)]">
-                {BOTTOM_NAV.map((link) => {
-                    const Icon = link.icon;
-                    const isActive = pathname === link.href;
-                    return (
-                        <Link key={link.href} href={link.href} className={clsx("flex flex-col items-center gap-1 p-2 w-16", isActive ? "text-primary" : "text-gray-500")}>
-                            <Icon size={24} className={isActive ? "text-primary fill-primary/10" : "text-gray-500"} />
-                            <span className="text-[10px] font-medium tracking-tight text-center leading-tight">{link.shortName}</span>
-                        </Link>
-                    );
+        <div className="flex-1 overflow-y-auto custom-scroll px-3 py-4 space-y-5">
+          {groups.map((group) => (
+            <div key={group.label}>
+              <p className="px-3 mb-2 text-[10px] font-bold uppercase tracking-widest text-[#92BFC9]">
+                {group.label}
+              </p>
+              <ul className="space-y-0.5">
+                {group.links.map((link) => {
+                  const Icon = link.icon;
+                  const active =
+                    link.href === '/dashboard'
+                      ? pathname === '/dashboard'
+                      : pathname === link.href ||
+                        pathname?.startsWith(`${link.href}/`) ||
+                        (link.href === '/dashboard/crop-ai' && pathname === '/dashboard/chat');
+                  return (
+                    <li key={link.href}>
+                      <Link
+                        href={link.href}
+                        aria-current={active ? 'page' : undefined}
+                        className={clsx(
+                          'flex items-center gap-3 px-3 min-h-[42px] rounded-[10px] text-sm font-medium transition-colors duration-[120ms]',
+                          active
+                            ? 'bg-white text-[#081E26] font-semibold border border-white'
+                            : 'text-[#D6E9ED] hover:bg-white/10 hover:text-white border border-transparent'
+                        )}
+                      >
+                        <Icon className={clsx('w-4 h-4 shrink-0', active ? 'text-[#0E4D5C]' : 'text-[#9EC9D2]')} />
+                        <span className="truncate">{link.name}</span>
+                      </Link>
+                    </li>
+                  );
                 })}
-                <button onClick={() => setDrawerOpen(true)} className="flex flex-col items-center gap-1 p-2 w-16 text-gray-500">
-                    <Menu size={24} />
-                    <span className="text-[10px] font-medium tracking-tight text-center leading-tight">More</span>
-                </button>
+              </ul>
             </div>
+          ))}
+        </div>
 
-            {/* Mobile Drawer Overlay */}
-            {drawerOpen && (
-                <>
-                    <div className="lg:hidden fixed inset-0 bg-black/50 z-60 transition-opacity" onClick={() => setDrawerOpen(false)} />
-                    <div className="lg:hidden fixed bottom-0 left-0 w-full bg-white rounded-t-3xl z-70 max-h-[85vh] flex flex-col animate-slide-up shadow-2xl">
-                        <div className="flex justify-between items-center p-5 border-b border-gray-100">
-                            <h3 className="font-heading font-bold text-xl text-charcoal">Navigation</h3>
-                            <button onClick={() => setDrawerOpen(false)} className="p-2 bg-gray-100 rounded-full text-gray-500 hover:bg-gray-200">
-                                <X size={20} />
-                            </button>
-                        </div>
-                        <div className="overflow-y-auto p-4 space-y-1 pb-[env(safe-area-inset-bottom)] [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
-                            {linkGroups.map((group, groupIdx) => (
-                                <div key={group.label}>
-                                    <div className="text-[10px] tracking-widest text-gray-400 uppercase mb-2 mt-4 px-3">{group.label}</div>
-                                    {group.links.map((link) => {
-                                        const Icon = link.icon;
-                                        const isActive = pathname === link.href;
-                                        return (
-                                            <Link key={link.href} href={link.href} onClick={() => setDrawerOpen(false)} className={clsx("flex items-center gap-3 p-3.5 rounded-xl transition-colors", isActive ? "bg-green-50 text-green-700 font-medium" : "text-gray-700 hover:bg-gray-50")}>
-                                                <div className={clsx("p-2 rounded-lg", isActive ? "bg-green-100 text-green-600" : "bg-gray-100 text-gray-500")}>
-                                                    <Icon size={20} />
-                                                </div>
-                                                <span className="text-base">{link.name}</span>
-                                            </Link>
-                                        );
-                                    })}
-                                    {groupIdx < linkGroups.length - 1 && <hr className="mt-4 border-gray-100 mx-2" />}
-                                </div>
-                            ))}
-                            <div className="mt-4 pt-4 border-t border-gray-100 px-2 pb-4">
-                                <button onClick={handleLogout} className="flex items-center gap-3 w-full p-3.5 rounded-xl text-red-600 hover:bg-red-50 transition-colors font-medium">
-                                    <div className="p-2 rounded-lg bg-red-50 text-red-600">
-                                        <LogOut size={20} />
-                                    </div>
-                                    <span className="text-base">Logout</span>
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                </>
-            )}
-        </>
-    );
+        <div className="p-3 border-t border-white/10 shrink-0 space-y-2">
+          <div className="flex items-center gap-3 px-2 py-2 rounded-[10px] bg-white/8">
+            <div className="w-9 h-9 rounded-full bg-[#0E4D5C] text-white flex items-center justify-center font-bold text-sm shrink-0 border border-[#49B6D6]/40">
+              {(user?.name || 'F').charAt(0).toUpperCase()}
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-semibold text-white truncate">{user?.name || 'Farmer Account'}</p>
+              <p className="text-[11px] text-[#B4D3DA] truncate">
+                {[user?.district, user?.state].filter(Boolean).join(', ') || user?.phone || ''}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="w-full min-h-[40px] flex items-center justify-center gap-2 rounded-[10px] text-xs font-semibold text-[#FFD5D1] hover:bg-[#B42318]/30 transition-colors cursor-pointer"
+          >
+            <LogOut className="w-4 h-4" /> {t('common.signOut', 'Sign Out')}
+          </button>
+        </div>
+      </aside>
+
+      {/* Mobile Bottom Navigation — 48px touch targets */}
+      <nav
+        aria-label="Mobile quick navigation"
+        className="lg:hidden fixed bottom-0 inset-x-0 bg-white border-t border-[#CAD8D4] z-40 grid grid-cols-5 px-1 pt-1 pb-[max(0.4rem,env(safe-area-inset-bottom))] shadow-[0_-2px_12px_rgba(8,30,38,0.06)]"
+      >
+        {bottomNav.map((item) => {
+          const Icon = item.icon;
+          const active =
+            item.href === '/dashboard'
+              ? pathname === '/dashboard'
+              : pathname?.startsWith(item.href);
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              aria-current={active ? 'page' : undefined}
+              className={clsx(
+                'flex flex-col items-center justify-center gap-0.5 min-h-[50px] rounded-[8px] text-[10px] font-semibold transition-colors',
+                active ? 'text-[#0E4D5C] bg-[#EAF1EF]' : 'text-[#496168]'
+              )}
+            >
+              <Icon className="w-5 h-5" />
+              <span className="truncate max-w-full px-0.5">{item.short}</span>
+            </Link>
+          );
+        })}
+        <button
+          type="button"
+          onClick={() => setDrawerOpen(true)}
+          aria-expanded={drawerOpen}
+          aria-label={t('dashboard.nav.more', 'More')}
+          className={clsx(
+            'flex flex-col items-center justify-center gap-0.5 min-h-[50px] rounded-[8px] text-[10px] font-semibold cursor-pointer',
+            drawerOpen ? 'text-[#0E4D5C] bg-[#EAF1EF]' : 'text-[#496168]'
+          )}
+        >
+          <Menu className="w-5 h-5" />
+          <span>{t('dashboard.nav.more', 'More')}</span>
+        </button>
+      </nav>
+
+      {/* Mobile "More" Sheet (Farmer-Only) */}
+      {drawerOpen && (
+        <div className="lg:hidden fixed inset-0 z-50 flex flex-col justify-end" role="dialog" aria-modal="true" aria-label={t('dashboard.nav.more', 'More')}>
+          <div className="absolute inset-0 bg-[#081E26]/55 backdrop-blur-[1px]" onClick={() => setDrawerOpen(false)} />
+          <div className="relative bg-white rounded-t-2xl border-t border-[#CAD8D4] max-h-[85vh] flex flex-col overflow-hidden shadow-2xl satyam-sheet-enter">
+            <div className="px-5 py-4 border-b border-[#CAD8D4] flex items-center justify-between">
+              <SatyamLogo variant="admin" href="/dashboard" />
+              <button
+                type="button"
+                onClick={() => setDrawerOpen(false)}
+                aria-label={t('common.close', 'Close')}
+                className="w-10 h-10 rounded-[10px] bg-[#EAF1EF] flex items-center justify-center cursor-pointer"
+              >
+                <X className="w-5 h-5 text-[#172D32]" />
+              </button>
+            </div>
+            <div className="overflow-y-auto p-4 space-y-4">
+              {groups.map((group) => (
+                <div key={group.label}>
+                  <p className="text-[10px] font-bold uppercase tracking-widest text-[#496168] px-2 mb-2">{group.label}</p>
+                  <div className="grid grid-cols-1 gap-1">
+                    {group.links.map((link) => {
+                      const Icon = link.icon;
+                      const active = pathname === link.href;
+                      return (
+                        <Link
+                          key={link.href}
+                          href={link.href}
+                          onClick={() => setDrawerOpen(false)}
+                          className={clsx(
+                            'flex items-center gap-3 px-3 min-h-[46px] rounded-[10px] text-sm font-medium border',
+                            active
+                              ? 'bg-[#EAF1EF] text-[#0E4D5C] border-[#0E4D5C] font-bold'
+                              : 'text-[#172D32] border-transparent hover:bg-[#EAF1EF]'
+                          )}
+                        >
+                          <Icon className="w-4 h-4 text-[#0E4D5C]" />
+                          <span>{link.name}</span>
+                        </Link>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+              <div className="pt-2 border-t border-[#CAD8D4] grid grid-cols-2 gap-2">
+                <Link
+                  href="/help"
+                  onClick={() => setDrawerOpen(false)}
+                  className="flex items-center justify-center gap-2 min-h-[44px] rounded-[10px] border border-[#CAD8D4] text-xs font-semibold text-[#172D32]"
+                >
+                  <HelpCircle className="w-4 h-4 text-[#0E4D5C]" /> {t('navbar.help', 'Help')}
+                </Link>
+                <Link
+                  href="/privacy"
+                  onClick={() => setDrawerOpen(false)}
+                  className="flex items-center justify-center gap-2 min-h-[44px] rounded-[10px] border border-[#CAD8D4] text-xs font-semibold text-[#172D32]"
+                >
+                  <Shield className="w-4 h-4 text-[#0E4D5C]" /> {t('navbar.privacy', 'Privacy Policy')}
+                </Link>
+              </div>
+              <button
+                type="button"
+                onClick={() => { setDrawerOpen(false); handleLogout(); }}
+                className="w-full flex items-center justify-center gap-2 min-h-[46px] rounded-[10px] text-sm font-semibold text-[#B42318] bg-[#FEF3F2] border border-[#FECDCA] cursor-pointer"
+              >
+                <LogOut className="w-4 h-4" /> {t('common.signOut', 'Sign Out')}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
 }

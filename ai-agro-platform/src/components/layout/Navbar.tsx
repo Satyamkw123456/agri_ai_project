@@ -1,158 +1,134 @@
-"use client";
-import Link from "next/link";
-import { Menu, X, User } from "lucide-react";
-import { useState, useEffect } from "react";
-import { usePathname } from "next/navigation";
-import { LanguageSwitcher } from "@/components/features/LanguageSwitcher";
-import { useTranslation } from "react-i18next";
-import { useAppSelector } from "@/store/hooks";
-import { motion, AnimatePresence, useScroll, useMotionValueEvent } from "framer-motion";
+'use client';
+
+import Link from 'next/link';
+import { Menu, X, ArrowRight, LayoutDashboard } from 'lucide-react';
+import { useState, useSyncExternalStore } from 'react';
+import { usePathname } from 'next/navigation';
+import { useTranslation } from 'react-i18next';
+import { LanguageSwitcher } from '@/components/features/LanguageSwitcher';
+import { SatyamLogo } from '@/components/brand/SatyamLogo';
+import { useAppSelector } from '@/store/hooks';
+import { clsx } from 'clsx';
 
 export function Navbar() {
   const { t } = useTranslation();
   const [isOpen, setIsOpen] = useState(false);
-  const [isMounted, setIsMounted] = useState(false);
-  const [hidden, setHidden] = useState(false);
-  const { isAuthenticated, user } = useAppSelector((state) => state.auth);
-  const { scrollY } = useScroll();
-
-  useMotionValueEvent(scrollY, "change", (latest) => {
-    const previous = scrollY.getPrevious() ?? 0;
-    // Hide navbar if scrolling down and past 150px
-    if (latest > previous && latest > 150) {
-      setHidden(true);
-      setIsOpen(false); // also close mobile menu if open
-    } else {
-      setHidden(false);
-    }
-  });
-
-  useEffect(() => {
-    setIsMounted(true);
-  }, []);
-
+  const isMounted = useSyncExternalStore(() => () => {}, () => true, () => false);
+  const { isAuthenticated } = useAppSelector((state) => state.auth);
   const pathname = usePathname();
-  const isDashboard = pathname.startsWith('/dashboard');
 
-  const publicLinks = [
-    { label: t("navbar.home"), href: "/" },
-    { label: t("navbar.solutions"), href: "/solutions" },
-    { label: t("navbar.features"), href: "/features" },
-    { label: t("navbar.impact"), href: "/impact" },
-    { label: t("navbar.about"), href: "/about" },
-    { label: t("navbar.contact"), href: "/contact" },
+  const links = [
+    { label: t('navbar.home', 'Home'), href: '/' },
+    { label: t('navbar.solutions', 'Solutions'), href: '/solutions' },
+    { label: t('navbar.features', 'Features'), href: '/features' },
+    { label: t('navbar.about', 'About'), href: '/about' },
+    { label: t('navbar.help', 'Help'), href: '/help' },
+    { label: t('navbar.contact', 'Contact'), href: '/contact' },
   ];
-
-  const dashboardLinks = [
-    { label: 'Dashboard', href: '/dashboard' },
-    { label: 'Doctor Chat', href: '/dashboard/chat' },
-    { label: 'Disease Detect', href: '/dashboard/disease-detect' },
-    { label: 'Fertilizer AI', href: '/dashboard/fertilizer' },
-    { label: 'Pest Risk AI', href: '/dashboard/pest' },
-    { label: 'Crop Calendar', href: '/dashboard/calendar' },
-    { label: 'Yield Estimator', href: '/dashboard/yield' },
-    { label: 'Govt Schemes', href: '/dashboard/schemes' },
-    { label: 'Farm Mapping', href: '/dashboard/farms' },
-    { label: 'Market Prices', href: '/dashboard/market' },
-    { label: 'Weather', href: '/dashboard/weather' },
-  ];
-
-  const links = isDashboard ? dashboardLinks : publicLinks;
 
   return (
-    <motion.nav 
-      variants={{
-        visible: { y: 0 },
-        hidden: { y: "-100%" }
-      }}
-      animate={hidden ? "hidden" : "visible"}
-      transition={{ duration: 0.35, ease: "easeInOut" }}
-      className="sticky top-0 z-50 bg-white/80 backdrop-blur-lg border-b border-white/20 h-[72px] flex items-center shadow-sm"
-    >
-      <div className="container-custom w-full flex items-center justify-between">
-        <Link href="/" className="heading-h4 text-primary whitespace-nowrap">
-          Satyam Agrotech
-        </Link>
-        
-        {/* Desktop Nav */}
-        <div className="hidden xl:flex items-center space-x-6">
-          {!isDashboard && links.map((link) => (
-            <Link key={link.href} href={link.href} className="text-[#1A1A1A] text-sm font-medium hover:text-primary transition-colors">
-              {link.label}
-            </Link>
-          ))}
-          <LanguageSwitcher />
-          {(!isMounted || !isAuthenticated) ? (
-            <Link href="/login" className="btn-primary">
-              {t("navbar.getStarted")}
-            </Link>
+    <header className="sticky top-0 z-50 bg-[#F7F9F7]/95 backdrop-blur-md border-b border-[#D5E0DE]">
+      <nav aria-label="Main navigation" className="container-custom h-[72px] flex items-center justify-between gap-4">
+        <div className="hidden sm:inline-flex items-center shrink-0">
+          <SatyamLogo variant="header" href="/" priority />
+        </div>
+        <div className="inline-flex sm:hidden items-center gap-2 shrink-0">
+          <SatyamLogo variant="symbol" size={36} href="/" priority />
+          <span className="text-sm font-extrabold tracking-tight text-[#0D3B46]">Satyam Agrotech</span>
+        </div>
+
+        {/* Desktop links */}
+        <div className="hidden lg:flex items-center gap-1">
+          {links.map((link) => {
+            const active = pathname === link.href;
+            return (
+              <Link
+                key={link.href}
+                href={link.href}
+                className={clsx(
+                  'px-3 py-2 rounded-lg text-sm font-medium transition-colors',
+                  active ? 'bg-[#E6F1F3] text-[#0E4D5C] font-semibold' : 'text-[#3B5259] hover:text-[#0E4D5C] hover:bg-[#EDF3F2]'
+                )}
+              >
+                {link.label}
+              </Link>
+            );
+          })}
+        </div>
+
+        {/* Desktop actions */}
+        <div className="hidden lg:flex items-center gap-2.5 shrink-0">
+          <LanguageSwitcher compact />
+          {!isMounted || !isAuthenticated ? (
+            <>
+              <Link
+                href="/login"
+                className="px-3.5 py-2 rounded-xl text-sm font-semibold text-[#0E4D5C] hover:bg-[#E6F1F3] transition-colors"
+              >
+                Sign In
+              </Link>
+              <Link href="/register" className="btn-primary text-sm py-2 px-4">
+                Get Started <ArrowRight className="w-4 h-4" />
+              </Link>
+            </>
           ) : (
-            <Link href="/dashboard" className="flex items-center gap-2 text-charcoal hover:text-primary transition-colors font-medium">
-              <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-primary">
-                <User size={18} />
-              </div>
-              <span className="hidden lg:block">{user?.name || 'Dashboard'}</span>
+            <Link href="/dashboard" className="btn-primary text-sm py-2 px-4">
+              <LayoutDashboard className="w-4 h-4" /> {t('navbar.dashboard', 'Dashboard')}
             </Link>
           )}
         </div>
 
-        {/* Mobile menu button */}
-        <button className="xl:hidden text-charcoal" onClick={() => setIsOpen(!isOpen)}>
-          {isOpen ? <X size={28} /> : <Menu size={28} />}
+        {/* Mobile menu trigger */}
+        <button
+          type="button"
+          onClick={() => setIsOpen(!isOpen)}
+          aria-expanded={isOpen}
+          aria-label={isOpen ? 'Close menu' : 'Open menu'}
+          className="lg:hidden p-2 rounded-xl text-[#0D2026] hover:bg-[#EDF3F2] cursor-pointer"
+        >
+          {isOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
         </button>
-      </div>
+      </nav>
 
-      {/* Mobile Nav Drawer */}
-      <AnimatePresence>
-        {isOpen && (
-          <>
-            {/* Backdrop Overlay */}
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              onClick={() => setIsOpen(false)}
-              className="fixed inset-0 bg-black/40 z-40 xl:hidden backdrop-blur-sm"
-            />
-            {/* Slide-in Drawer */}
-            <motion.div 
-              initial={{ x: "100%" }}
-              animate={{ x: 0 }}
-              exit={{ x: "100%" }}
-              transition={{ type: "spring", damping: 25, stiffness: 200 }}
-              className="fixed top-0 right-0 h-screen w-3/4 max-w-sm bg-white/70 backdrop-blur-xl border-l border-white/40 shadow-2xl z-50 flex flex-col p-6 xl:hidden overflow-y-auto"
-            >
-              <div className="flex justify-between items-center mb-8">
-                <span className="font-headline-sm text-primary font-bold">Menu</span>
-                <button className="p-2 text-charcoal hover:bg-black/5 rounded-full transition-colors" onClick={() => setIsOpen(false)}>
-                  <X size={24} />
-                </button>
-              </div>
-
-              <div className="flex flex-col space-y-6 flex-1">
-                {links.map((link) => (
-                  <Link key={link.href} href={link.href} onClick={() => setIsOpen(false)} className="text-[#1A1A1A] font-medium text-lg hover:text-primary transition-colors border-b border-black/5 pb-2">
-                    {link.label}
-                  </Link>
-                ))}
-              </div>
-
-              <div className="mt-auto pt-6 flex flex-col gap-4">
-                <LanguageSwitcher />
-                {(!isMounted || !isAuthenticated) ? (
-                  <Link href="/login" onClick={() => setIsOpen(false)} className="btn-primary w-full text-center shadow-lg">
-                    {t("navbar.getStarted")}
-                  </Link>
-                ) : (
-                  <Link href="/dashboard" onClick={() => setIsOpen(false)} className="btn-primary w-full text-center flex items-center justify-center gap-2 shadow-lg">
-                    <User size={18} /> Dashboard
-                  </Link>
+      {/* Mobile drawer */}
+      {isOpen && (
+        <div className="lg:hidden border-t border-[#D5E0DE] bg-[#F7F9F7] px-4 py-5 space-y-4 shadow-lg">
+          <div className="flex flex-col space-y-1">
+            {links.map((link) => (
+              <Link
+                key={link.href}
+                href={link.href}
+                onClick={() => setIsOpen(false)}
+                className={clsx(
+                  'px-3 py-2.5 rounded-xl text-base font-medium',
+                  pathname === link.href ? 'bg-[#E6F1F3] text-[#0E4D5C] font-semibold' : 'text-[#0D2026] hover:bg-[#EDF3F2]'
                 )}
+              >
+                {link.label}
+              </Link>
+            ))}
+          </div>
+          <div className="pt-3 border-t border-[#D5E0DE] space-y-3">
+            <LanguageSwitcher />
+            {!isMounted || !isAuthenticated ? (
+              <div className="grid grid-cols-2 gap-2.5">
+                <Link href="/login" onClick={() => setIsOpen(false)} className="btn-outline w-full text-center text-sm py-2.5">
+                  Sign In
+                </Link>
+                <Link href="/register" onClick={() => setIsOpen(false)} className="btn-primary w-full text-center text-sm py-2.5">
+                  Get Started
+                </Link>
               </div>
-            </motion.div>
-          </>
-        )}
-      </AnimatePresence>
-    </motion.nav>
+            ) : (
+              <div className="flex flex-col gap-2">
+                <Link href="/dashboard" onClick={() => setIsOpen(false)} className="btn-primary w-full text-center text-sm py-2.5">
+                  {t('navbar.dashboard', 'Dashboard')}
+                </Link>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </header>
   );
 }

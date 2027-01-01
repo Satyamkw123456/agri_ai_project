@@ -1,9 +1,10 @@
-"use client";
+'use client';
 
 import { useState, useEffect, useRef } from 'react';
-import { MessageCircle, X, Send, Bot, User as UserIcon } from 'lucide-react';
+import { MessageCircle, X, Send, Bot, User as UserIcon, Trash2 } from 'lucide-react';
 import { useAppSelector } from '@/store/hooks';
-import { VoiceInput } from '../ui/VoiceInput';
+import { apiService } from '@/services/apiService';
+import { VoiceInput, SpeakButton } from '../ui/VoiceInput';
 
 interface Message {
   role: 'user' | 'assistant';
@@ -12,166 +13,142 @@ interface Message {
 
 export function KisanAIWidget() {
   const [isOpen, setIsOpen] = useState(false);
+  const [chatId, setChatId] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState('');
   const [isTyping, setIsTyping] = useState(false);
-  
-  const { user } = useAppSelector((state) => state.auth);
+
   const { language } = useAppSelector((state) => state.i18n);
-  
+  const { user } = useAppSelector((state) => state.auth);
+  const activeLang = user?.language || language || 'en';
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const saved = localStorage.getItem('kisanai_history');
-    if (saved) {
-      try {
-        setMessages(JSON.parse(saved).slice(-20)); // Keep last 20
-      } catch (e) {}
-    } else {
-      setMessages([{ role: 'assistant', content: 'Namaste! How can I help with your farm today?' }]);
-    }
+    setMessages([{ role: 'assistant', content: 'Namaste! Ask me about crops, weather, soil, or mandi prices.' }]);
   }, []);
 
   useEffect(() => {
-    localStorage.setItem('kisanai_history', JSON.stringify(messages));
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages]);
+  }, [messages, isTyping]);
 
-  const speakText = (text: string, lang: string) => {
-    if ('speechSynthesis' in window) {
-      window.speechSynthesis.cancel(); // Stop any ongoing speech
-      const utterance = new SpeechSynthesisUtterance(text);
-      utterance.lang = lang;
-      window.speechSynthesis.speak(utterance);
-    }
+  const ensureChatSession = async (): Promise<string> => {
+    if (chatId) return chatId;
+    const created = (await apiService.createChat('Quick Kisan AI')) as { chat?: { id?: string } };
+    const newId = created?.chat?.id;
+    if (!newId) throw new Error('Unable to start chat session');
+    setChatId(newId);
+    return newId;
   };
 
   const handleSend = async (content: string) => {
-    if (!content.trim()) return;
-    
-    const newMessages: Message[] = [...messages, { role: 'user', content }];
-    setMessages(newMessages);
+    if (!content.trim() || isTyping) return;
+    setMessages((prev) => [...prev, { role: 'user', content }]);
     setInput('');
     setIsTyping(true);
 
     try {
-      const response = await fetch('/api/chat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          message: content,
-          cropType: user?.mainCrops || 'Unknown',
-          state: user?.state || 'India',
-          district: user?.district || 'Unknown',
-          language,
-          history: messages.slice(-5) // Send last 5 for context
-        })
-      });
-
-      if (!response.body) throw new Error('No stream body');
-      
-      const reader = response.body.getReader();
-      const decoder = new TextDecoder();
-      let done = false;
-      let assistantResponse = '';
-
-      setMessages((prev) => [...prev, { role: 'assistant', content: '' }]);
-
-      while (!done) {
-        const { value, done: doneReading } = await reader.read();
-        done = doneReading;
-        const chunkValue = decoder.decode(value, { stream: true });
-        assistantResponse += chunkValue;
-        
-        setMessages((prev) => {
-          const updated = [...prev];
-          updated[updated.length - 1].content = assistantResponse;
-          return updated;
-        });
-      }
-      
+      const activeChatId = await ensureChatSession();
+      const res = (await apiService.sendMessage(activeChatId, content, undefined, activeLang)) as {
+        assistantMessage?: { content?: string };
+      };
+      const reply = res?.assistantMessage?.content || 'I could not generate a response right now.';
+      setMessages((prev) => [...prev, { role: 'assistant', content: reply }]);
+    } catch {
+      setMessages((prev) => [
+        ...prev,
+        { role: 'assistant', content: 'Kisan AI is currently unavailable. Please check your connection or retry.' },
+      ]);
+    } finally {
       setIsTyping(false);
-      speakText(assistantResponse, language);
-
-    } catch (error) {
-      console.error(error);
-      setIsTyping(false);
-      setMessages((prev) => [...prev, { role: 'assistant', content: 'Sorry, I am having trouble connecting right now.' }]);
     }
   };
 
   return (
     <>
-      {/* Floating Button */}
-      <button 
+      <button
+        type="button"
+        aria-label={isOpen ? 'Close Kisan AI Advisor' : 'Open Kisan AI Advisor'}
         onClick={() => setIsOpen(!isOpen)}
-        className="fixed bottom-6 right-6 w-14 h-14 bg-primary text-white rounded-full flex items-center justify-center shadow-lg hover:shadow-xl transition-all z-50 animate-bounce hover:animate-none"
+        className="fixed bottom-20 lg:bottom-6 right-4 lg:right-6 w-14 h-14 bg-[#0E4D5C] hover:bg-[#0D3B46] text-white rounded-full flex items-center justify-center shadow-xl transition-all z-40 cursor-pointer"
       >
-        {isOpen ? <X size={24} /> : <MessageCircle size={28} />}
+        {isOpen ? <X size={22} /> : <MessageCircle size={24} />}
       </button>
 
-      {/* Chat Panel */}
       {isOpen && (
-        <div className="fixed bottom-24 right-6 w-[360px] h-[500px] bg-white rounded-2xl shadow-2xl border border-border flex flex-col z-50 animate-fade-up overflow-hidden">
-          {/* Header */}
-          <div className="bg-primary p-4 text-white flex items-center gap-3">
-            <div className="w-10 h-10 bg-white/20 rounded-full flex items-center justify-center">
-              <Bot size={24} />
+        <div className="fixed bottom-36 lg:bottom-24 right-4 lg:right-6 w-[calc(100vw-2rem)] max-w-[370px] h-[480px] bg-white rounded-2xl shadow-2xl border border-[#D5E0DE] flex flex-col z-40 overflow-hidden">
+          <div className="bg-[#0E4D5C] p-4 text-white flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <div className="w-9 h-9 bg-white/15 rounded-xl flex items-center justify-center">
+                <Bot size={20} />
+              </div>
+              <div>
+                <h3 className="font-bold text-sm">Kisan AI Advisor</h3>
+                <p className="text-[11px] text-[#CBE4EB]">Quick field Q&A ({activeLang.toUpperCase()})</p>
+              </div>
             </div>
-            <div>
-              <h3 className="font-bold">KisanAI Advisor</h3>
-              <p className="text-xs text-white/80">Available 24/7</p>
-            </div>
+            <button
+              type="button"
+              aria-label="Reset widget conversation"
+              onClick={() => { setChatId(null); setMessages([{ role: 'assistant', content: 'Started a fresh quick chat. How can I help?' }]); }}
+              className="p-1.5 rounded-lg hover:bg-white/15 text-[#CBE4EB] cursor-pointer"
+            >
+              <Trash2 size={15} />
+            </button>
           </div>
 
-          {/* Messages */}
-          <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-warm">
+          <div className="flex-1 overflow-y-auto custom-scroll p-3.5 space-y-3 bg-[#F7F9F7]">
             {messages.map((msg, idx) => (
               <div key={idx} className={`flex gap-2 ${msg.role === 'user' ? 'flex-row-reverse' : ''}`}>
-                <div className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${msg.role === 'user' ? 'bg-primary/20 text-primary' : 'bg-charcoal text-white'}`}>
-                  {msg.role === 'user' ? <UserIcon size={16} /> : <Bot size={16} />}
+                <div
+                  className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 ${
+                    msg.role === 'user' ? 'bg-[#0E4D5C] text-white' : 'bg-[#E6F1F3] text-[#0E4D5C]'
+                  }`}
+                >
+                  {msg.role === 'user' ? <UserIcon size={14} /> : <Bot size={14} />}
                 </div>
-                <div className={`p-3 rounded-2xl max-w-[75%] text-sm ${msg.role === 'user' ? 'bg-primary text-white rounded-tr-none' : 'bg-white border border-border text-charcoal rounded-tl-none shadow-sm'}`}>
-                  {msg.content}
+                <div className="max-w-[78%] space-y-1">
+                  <div
+                    className={`px-3 py-2 rounded-2xl text-xs leading-relaxed whitespace-pre-wrap ${
+                      msg.role === 'user'
+                        ? 'bg-[#0E4D5C] text-white rounded-tr-sm'
+                        : 'bg-white border border-[#D5E0DE] text-[#0D2026] rounded-tl-sm shadow-xs'
+                    }`}
+                  >
+                    {msg.content}
+                  </div>
+                  {msg.role === 'assistant' && <SpeakButton text={msg.content} language={activeLang} />}
                 </div>
               </div>
             ))}
             {isTyping && (
-              <div className="flex gap-2">
-                <div className="w-8 h-8 rounded-full bg-charcoal text-white flex items-center justify-center shrink-0">
-                  <Bot size={16} />
+              <div className="flex gap-2 items-center text-xs text-[#536B72]">
+                <div className="w-7 h-7 rounded-full bg-[#E6F1F3] text-[#0E4D5C] flex items-center justify-center shrink-0">
+                  <Bot size={14} />
                 </div>
-                <div className="p-3 bg-white border border-border text-charcoal rounded-2xl rounded-tl-none shadow-sm flex gap-1 items-center">
-                  <span className="w-2 h-2 bg-grey rounded-full animate-bounce"></span>
-                  <span className="w-2 h-2 bg-grey rounded-full animate-bounce delay-75"></span>
-                  <span className="w-2 h-2 bg-grey rounded-full animate-bounce delay-150"></span>
-                </div>
+                <div className="px-3 py-2 bg-white border border-[#D5E0DE] rounded-2xl">Thinking...</div>
               </div>
             )}
             <div ref={messagesEndRef} />
           </div>
 
-          {/* Input Area */}
-          <div className="p-3 bg-white border-t border-border flex items-center gap-2">
-            <VoiceInput 
-              language={language}
-              onResult={(text) => handleSend(text)}
-              className="shrink-0"
-            />
-            <input 
-              type="text" 
+          <div className="p-2.5 bg-white border-t border-[#D5E0DE] flex items-center gap-1.5">
+            <VoiceInput compact language={activeLang} onResult={(text) => handleSend(text)} />
+            <input
+              type="text"
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && handleSend(input)}
-              placeholder="Type your question..."
-              className="flex-1 border border-border rounded-full px-4 py-2 text-sm focus:outline-none focus:border-primary text-charcoal"
+              placeholder="Ask about crop, weather, price..."
+              className="flex-1 h-10 bg-[#F7F9F7] border border-[#B7C8C5] rounded-xl px-3 text-xs focus:outline-none focus:border-[#237A3B] text-[#0D2026]"
             />
-            <button 
+            <button
+              type="button"
+              aria-label="Send message"
               onClick={() => handleSend(input)}
               disabled={!input.trim() || isTyping}
-              className="w-10 h-10 bg-primary text-white rounded-full flex items-center justify-center shrink-0 disabled:opacity-50"
+              className="w-10 h-10 bg-[#0E4D5C] text-white rounded-xl flex items-center justify-center shrink-0 disabled:opacity-50 cursor-pointer"
             >
-              <Send size={18} />
+              <Send size={16} />
             </button>
           </div>
         </div>

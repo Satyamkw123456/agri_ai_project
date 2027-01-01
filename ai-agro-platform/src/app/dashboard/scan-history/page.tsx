@@ -1,192 +1,330 @@
-"use client";
+'use client';
 
-import { useEffect, useState, useMemo } from 'react';
-import { apiService } from '@/services/apiService';
+import { useEffect, useState, useCallback, useMemo } from 'react';
+import Link from 'next/link';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
-import { Bot, ShieldCheck, Loader2, AlertTriangle, Calendar, Activity } from 'lucide-react';
-import Image from 'next/image';
+import { Search, Camera, Trash2, Eye, History as HistoryIcon } from 'lucide-react';
+import { apiService } from '@/services/apiService';
+import { resolveMediaUrl } from '@/lib/api';
+import {
+  PageHeader,
+  DSCard,
+  DSCardHeader,
+  DSCardContent,
+  DSButton,
+  Badge,
+  Input,
+  Select,
+  EmptyState,
+  ErrorBanner,
+  TableSkeleton,
+  Pagination,
+  Modal,
+  ConfirmDialog,
+  useToast,
+} from '@/components/ui/primitives';
 
-interface Scan {
+interface ScanRecord {
   id: string;
-  createdAt: string;
   cropType: string;
   diseaseName: string;
   severity: string;
-}
-
-interface AnalysisResult {
-  pattern: string;
-  recommendation: string;
+  confidence: number | null;
+  status: string;
+  reviewStatus: string;
+  confirmedDisease?: string | null;
+  modelVersion?: string | null;
+  provider?: string | null;
+  notes?: string | null;
+  imageUrl?: string | null;
+  treatment?: { chemical?: string; organic?: string; preventive?: string } | null;
+  farm?: { id: string; name: string } | null;
+  createdAt: string;
 }
 
 export default function ScanHistoryPage() {
-  const [scans, setScans] = useState<Scan[]>([]);
+  const { notify } = useToast();
+  const [scans, setScans] = useState<ScanRecord[]>([]);
   const [loading, setLoading] = useState(true);
-  const [analysis, setAnalysis] = useState<AnalysisResult | null>(null);
-  const [analyzing, setAnalyzing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
+  const [pages, setPages] = useState(1);
+  const [total, setTotal] = useState(0);
 
-  useEffect(() => {
-    fetchScans();
-  }, []);
+  const [search, setSearch] = useState('');
+  const [cropFilter, setCropFilter] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
 
-  const fetchScans = async () => {
+  const [selected, setSelected] = useState<ScanRecord | null>(null);
+  const [deleteId, setDeleteId] = useState<string | null>(null);
+
+  const loadScans = useCallback(async () => {
+    setLoading(true);
+    setError(null);
     try {
-      setLoading(true);
-      const res = await apiService.getScanHistory(1, 50);
+      const res = (await apiService.getScanHistory({
+        page,
+        limit: 12,
+        search: search || undefined,
+        crop: cropFilter || undefined,
+        status: statusFilter || undefined,
+        from: dateFrom || undefined,
+        to: dateTo || undefined,
+      })) as { scans: ScanRecord[]; pagination: { page: number; pages: number; total: number } };
       setScans(res.scans || []);
-      if (res.scans && res.scans.length > 0) {
-        generateInsight(res.scans.slice(0, 10));
-      }
+      setPages(res.pagination?.pages || 1);
+      setTotal(res.pagination?.total || 0);
     } catch (err) {
-      console.error(err);
+      setError(err instanceof Error ? err.message : 'Unable to load scan history.');
     } finally {
       setLoading(false);
     }
-  };
+  }, [page, search, cropFilter, statusFilter, dateFrom, dateTo]);
 
-  const generateInsight = async (recentScans: Scan[]) => {
+  useEffect(() => {
+    loadScans();
+  }, [loadScans]);
+
+  const confirmDelete = async () => {
+    if (!deleteId) return;
     try {
-      setAnalyzing(true);
-      const token = localStorage.getItem('accessToken');
-      const res = await fetch('/api/scan-analysis', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {})
-        },
-        body: JSON.stringify({ scans: recentScans })
-      });
-      if (res.ok) {
-        const data = await res.json();
-        setAnalysis(data);
-      }
-    } catch (err) {
-      console.error(err);
+      await apiService.deleteScan(deleteId);
+      notify('Scan record deleted.', 'success');
+      if (selected?.id === deleteId) setSelected(null);
+      loadScans();
+    } catch {
+      notify('Failed to delete scan.', 'error');
     } finally {
-      setAnalyzing(false);
+      setDeleteId(null);
     }
   };
 
-  // Group scans by month for Recharts BarChart
   const chartData = useMemo(() => {
-    const counts: Record<string, number> = {};
-    scans.forEach((scan) => {
-      const month = new Date(scan.createdAt).toLocaleString('default', { month: 'short' });
-      counts[month] = (counts[month] || 0) + 1;
-    });
-    return Object.entries(counts).map(([name, Issues]) => ({ name, Issues })).reverse();
+    const map = new Map<string, number>();
+    scans.forEach((s) => map.set(s.cropType || 'Unknown', (map.get(s.cropType || 'Unknown') || 0) + 1));
+    return Array.from(map.entries()).map(([crop, count]) => ({ crop, count }));
   }, [scans]);
 
   return (
-    <div className="w-full pb-16 bg-[#fcfaf7] min-h-screen">
-      <div className="bg-white border-b border-border py-8 shadow-sm">
-        <div className="container-custom">
-           <h1 className="heading-h2 text-charcoal">Scan History & Analytics</h1>
-           <p className="text-body text-grey mt-2">Track crop health trends and review AI disease detections over time.</p>
-        </div>
-      </div>
+    <div className="max-w-7xl mx-auto px-4 md:px-6 lg:px-8 py-6 space-y-6">
+      <PageHeader
+        breadcrumbs={[{ label: 'Dashboard', href: '/dashboard' }, { label: 'Scan History' }]}
+        title="Scan History"
+        description="Search, filter, inspect, and manage your saved crop screening records."
+        actions={
+          <Link href="/dashboard/disease-detect">
+            <DSButton size="sm"><Camera className="w-4 h-4" /> New Scan</DSButton>
+          </Link>
+        }
+      />
 
-      <div className="container-custom mt-8 grid lg:grid-cols-3 gap-8">
-        
-        {/* Left Column: AI Insight & Charts */}
-        <div className="lg:col-span-1 space-y-6">
-          
-          {/* AI Insight Card */}
-          <div className="card p-6 bg-gradient-to-br from-primary/10 to-green-50 border border-primary/20 shadow-sm relative overflow-hidden">
-            <div className="absolute -right-4 -top-4 text-primary/10">
-               <Bot size={120} />
-            </div>
-            <h3 className="heading-h4 text-primary mb-4 flex items-center gap-2 relative z-10">
-              <Bot size={20} /> AI Trend Analysis
-            </h3>
-            
-            {analyzing ? (
-              <div className="flex items-center gap-2 text-sm text-grey font-medium relative z-10">
-                <Loader2 className="animate-spin text-primary" size={16} /> Analyzing your recent scans...
-              </div>
-            ) : analysis ? (
-              <div className="relative z-10 space-y-4">
-                <div>
-                  <span className="text-xs font-bold uppercase tracking-wider text-primary/70 mb-1 block">Detected Pattern</span>
-                  <p className="text-sm font-medium text-charcoal leading-relaxed">{analysis.pattern}</p>
-                </div>
-                <div className="bg-white/80 p-3 rounded-lg border border-primary/20">
-                  <span className="text-xs font-bold uppercase tracking-wider text-primary/70 mb-1 flex items-center gap-1">
-                     <AlertTriangle size={12} /> Recommendation
-                  </span>
-                  <p className="text-sm font-medium text-charcoal leading-relaxed">{analysis.recommendation}</p>
-                </div>
-              </div>
-            ) : (
-               <p className="text-sm text-grey relative z-10">Not enough data to form an analysis.</p>
-            )}
+      {/* Filter Bar */}
+      <DSCard>
+        <DSCardContent className="grid sm:grid-cols-2 lg:grid-cols-5 gap-3">
+          <div className="relative lg:col-span-2">
+            <Search className="w-4 h-4 text-[#536B72] absolute left-3 top-1/2 -translate-y-1/2" />
+            <Input
+              aria-label="Search scans"
+              value={search}
+              onChange={(e) => { setSearch(e.target.value); setPage(1); }}
+              placeholder="Search finding, crop, or notes..."
+              className="pl-9"
+            />
           </div>
+          <Input
+            aria-label="Filter by crop"
+            value={cropFilter}
+            onChange={(e) => { setCropFilter(e.target.value); setPage(1); }}
+            placeholder="Crop (e.g. Tomato)"
+          />
+          <Select
+            aria-label="Filter by status"
+            value={statusFilter}
+            onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }}
+          >
+            <option value="">All statuses</option>
+            <option value="completed">Completed</option>
+            <option value="failed">Failed</option>
+          </Select>
+          <div className="grid grid-cols-2 gap-2">
+            <Input type="date" aria-label="From date" value={dateFrom} onChange={(e) => { setDateFrom(e.target.value); setPage(1); }} />
+            <Input type="date" aria-label="To date" value={dateTo} onChange={(e) => { setDateTo(e.target.value); setPage(1); }} />
+          </div>
+        </DSCardContent>
+      </DSCard>
 
-          {/* Recharts Bar Chart */}
-          <div className="card p-6 border border-border bg-white shadow-sm">
-            <h3 className="heading-h4 text-charcoal mb-6 flex items-center gap-2">
-              <Activity size={18} className="text-primary"/> Disease Frequency
-            </h3>
-            <div className="h-64 w-full">
-              {chartData.length > 0 ? (
+      {error && <ErrorBanner message={error} onRetry={loadScans} />}
+
+      <div className="grid lg:grid-cols-12 gap-6">
+        <DSCard className="lg:col-span-8 overflow-hidden">
+          <DSCardHeader>
+            <h2 className="text-base font-bold text-[#0D2026]">Recorded Scans ({total})</h2>
+          </DSCardHeader>
+          {loading ? (
+            <TableSkeleton rows={6} cols={5} />
+          ) : scans.length === 0 ? (
+            <div className="p-6">
+              <EmptyState
+                icon={<HistoryIcon className="w-5 h-5" />}
+                title="No matching scans"
+                description="Scans you save in Crop AI will appear here after refreshing and across logins."
+                action={<Link href="/dashboard/disease-detect"><DSButton size="sm">Run First Scan</DSButton></Link>}
+              />
+            </div>
+          ) : (
+            <>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm">
+                  <thead className="bg-[#EDF3F2] text-[#3B5259] text-xs uppercase tracking-wider">
+                    <tr>
+                      <th className="px-4 py-3 font-semibold">Finding</th>
+                      <th className="px-4 py-3 font-semibold">Crop / Farm</th>
+                      <th className="px-4 py-3 font-semibold">Status</th>
+                      <th className="px-4 py-3 font-semibold">Date</th>
+                      <th className="px-4 py-3 font-semibold text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#E3ECEB]">
+                    {scans.map((s) => (
+                      <tr key={s.id} className="hover:bg-[#F7F9F7]">
+                        <td className="px-4 py-3">
+                          <div className="flex items-center gap-3">
+                            {s.imageUrl ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img src={resolveMediaUrl(s.imageUrl)} alt={s.cropType} className="w-10 h-10 rounded-lg object-cover border border-[#D5E0DE] shrink-0" />
+                            ) : (
+                              <div className="w-10 h-10 rounded-lg bg-[#E6F1F3] flex items-center justify-center shrink-0">
+                                <Camera className="w-4 h-4 text-[#237A3B]" />
+                              </div>
+                            )}
+                            <div>
+                              <p className="font-semibold text-[#0D2026]">{s.confirmedDisease || s.diseaseName || 'Unknown'}</p>
+                              <p className="text-[11px] text-[#536B72]">
+                                {s.reviewStatus === 'confirmed' ? 'Expert confirmed' : s.reviewStatus === 'corrected' ? 'Expert corrected' : 'AI prediction'}
+                              </p>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="px-4 py-3 text-xs text-[#3B5259]">
+                          <p className="font-semibold text-[#0D2026]">{s.cropType}</p>
+                          <p>{s.farm?.name || 'Unlinked'}</p>
+                        </td>
+                        <td className="px-4 py-3">
+                          <Badge tone={s.status === 'failed' ? 'danger' : 'sage'}>{s.status}</Badge>
+                        </td>
+                        <td className="px-4 py-3 text-xs text-[#536B72] tabular-nums whitespace-nowrap">
+                          {new Date(s.createdAt).toLocaleDateString()}
+                        </td>
+                        <td className="px-4 py-3 text-right whitespace-nowrap">
+                          <button
+                            type="button"
+                            aria-label="Inspect scan details"
+                            onClick={() => setSelected(s)}
+                            className="p-1.5 rounded-lg hover:bg-[#E6F1F3] text-[#0E4D5C] cursor-pointer mr-1"
+                          >
+                            <Eye className="w-4 h-4" />
+                          </button>
+                          <button
+                            type="button"
+                            aria-label="Delete scan"
+                            onClick={() => setDeleteId(s.id)}
+                            className="p-1.5 rounded-lg hover:bg-[#FEF3F2] text-[#B42318] cursor-pointer"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <Pagination page={page} pages={pages} total={total} onPageChange={setPage} />
+            </>
+          )}
+        </DSCard>
+
+        <DSCard className="lg:col-span-4">
+          <DSCardHeader>
+            <h2 className="text-base font-bold text-[#0D2026]">Scans by Crop (Current Page)</h2>
+          </DSCardHeader>
+          <DSCardContent>
+            {chartData.length > 0 ? (
+              <div className="h-64">
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={chartData} margin={{ top: 0, right: 0, left: -20, bottom: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#eee" />
-                    <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: '#6b7280' }} />
-                    <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: '#6b7280' }} />
-                    <Tooltip cursor={{fill: '#f3f4f6'}} contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }} />
-                    <Bar dataKey="Issues" fill="#16a34a" radius={[4, 4, 0, 0]} maxBarSize={40} />
+                  <BarChart data={chartData}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#E3ECEB" vertical={false} />
+                    <XAxis dataKey="crop" tick={{ fontSize: 11, fill: '#3B5259' }} />
+                    <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#3B5259' }} />
+                    <Tooltip />
+                    <Bar dataKey="count" fill="#237A3B" radius={[6, 6, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
-              ) : (
-                <div className="h-full flex items-center justify-center text-sm text-grey">No chart data available</div>
-              )}
-            </div>
-          </div>
-        </div>
-
-        {/* Right Column: Timeline */}
-        <div className="lg:col-span-2">
-          <div className="card p-6 border border-border bg-white shadow-sm">
-             <h3 className="heading-h4 text-charcoal mb-6 flex items-center gap-2">
-                <Calendar size={20} className="text-primary" /> Scan Timeline
-             </h3>
-             
-             {loading ? (
-               <div className="py-12 flex justify-center"><Loader2 className="animate-spin text-primary" size={32} /></div>
-             ) : scans.length === 0 ? (
-               <div className="py-12 text-center text-grey text-sm">No scans recorded yet.</div>
-             ) : (
-               <div className="space-y-4">
-                 {scans.map((scan) => (
-                   <div key={scan.id} className="flex gap-4 p-4 rounded-xl border border-gray-100 hover:border-primary/30 transition-colors bg-gray-50/50 group">
-                     <div className="w-16 h-16 rounded-lg bg-gray-200 shrink-0 relative overflow-hidden">
-                       <Image src="https://images.unsplash.com/photo-1599940824399-b87987ceb72a?auto=format&fit=crop&q=80&w=200" alt="Crop" fill className="object-cover opacity-80 group-hover:opacity-100 transition-opacity" />
-                     </div>
-                     <div className="flex-1">
-                       <div className="flex justify-between items-start">
-                         <h4 className="font-bold text-charcoal text-base">{scan.diseaseName}</h4>
-                         <span className="text-xs text-grey font-medium">{new Date(scan.createdAt).toLocaleDateString()}</span>
-                       </div>
-                       <p className="text-sm text-grey mt-1">Crop: <span className="font-medium text-charcoal">{scan.cropType}</span></p>
-                       <div className="mt-3 flex gap-2">
-                          <span className={`text-[10px] uppercase font-bold tracking-wider px-2 py-1 rounded-md ${
-                            scan.severity === 'High' ? 'bg-red-100 text-red-700' :
-                            scan.severity === 'Medium' ? 'bg-amber-100 text-amber-700' :
-                            'bg-green-100 text-green-700'
-                          }`}>
-                            {scan.severity} Severity
-                          </span>
-                       </div>
-                     </div>
-                   </div>
-                 ))}
-               </div>
-             )}
-          </div>
-        </div>
-
+              </div>
+            ) : (
+              <p className="text-xs text-[#536B72] text-center py-12">Chart appears when scans are available.</p>
+            )}
+          </DSCardContent>
+        </DSCard>
       </div>
+
+      {/* Scan Detail Modal */}
+      <Modal
+        open={Boolean(selected)}
+        onClose={() => setSelected(null)}
+        title={selected?.diseaseName || 'Scan Detail'}
+        description={selected ? `${selected.cropType} · ${new Date(selected.createdAt).toLocaleString()}` : ''}
+        size="lg"
+      >
+        {selected && (
+          <div className="space-y-4">
+            {selected.imageUrl && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={resolveMediaUrl(selected.imageUrl)}
+                alt={selected.cropType}
+                className="w-full max-h-72 object-contain rounded-xl bg-[#F7F9F7] border border-[#D5E0DE]"
+              />
+            )}
+            <div className="flex flex-wrap gap-2">
+              <Badge tone="sage">Status: {selected.status}</Badge>
+              <Badge tone="neutral">Review: {selected.reviewStatus}</Badge>
+              {selected.severity && <Badge tone="amber">Severity: {selected.severity}</Badge>}
+              {selected.confidence != null && <Badge tone="info">Model Confidence: {selected.confidence}%</Badge>}
+            </div>
+            {selected.provider && <p className="text-xs text-[#536B72]">Provider: {selected.provider} ({selected.modelVersion || 'v1'})</p>}
+            {selected.notes && (
+              <div>
+                <h3 className="text-xs font-bold uppercase text-[#536B72] mb-1">Your Notes</h3>
+                <p className="text-sm text-[#0D2026]">{selected.notes}</p>
+              </div>
+            )}
+            {selected.treatment && (
+              <div className="grid sm:grid-cols-2 gap-3 text-xs">
+                <div className="p-3 rounded-xl bg-[#E6F1F3]">
+                  <strong className="block mb-1 text-[#0E4D5C]">Organic Guidance</strong>
+                  <p>{selected.treatment.organic || '—'}</p>
+                </div>
+                <div className="p-3 rounded-xl bg-[#FDF0E5]">
+                  <strong className="block mb-1 text-[#9A4D16]">Chemical Guidance (verify with KVK)</strong>
+                  <p>{selected.treatment.chemical || '—'}</p>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+      </Modal>
+
+      <ConfirmDialog
+        open={Boolean(deleteId)}
+        onClose={() => setDeleteId(null)}
+        onConfirm={confirmDelete}
+        title="Delete Scan Record?"
+        description="This permanently removes the scan record from your account history."
+        confirmLabel="Delete"
+        destructive
+      />
     </div>
   );
 }

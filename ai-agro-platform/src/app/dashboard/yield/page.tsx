@@ -1,226 +1,376 @@
-export default function Page() {
+'use client';
+
+import React, { useState, useEffect, useCallback } from 'react';
+import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Cell } from 'recharts';
+import { Calculator, Trash2, Save, LineChart } from 'lucide-react';
+import { apiService } from '@/services/apiService';
+import { useYieldAI } from '@/hooks/useLiveFeeds';
+import { useFarmerContext } from '@/components/dashboard/FarmerContext';
+import {
+  PageHeader,
+  DSCard,
+  DSCardHeader,
+  DSCardContent,
+  DSButton,
+  Badge,
+  Input,
+  Label,
+  Select,
+  InfoBanner,
+  ErrorBanner,
+  EmptyState,
+  ConfirmDialog,
+  useToast,
+} from '@/components/ui/primitives';
+
+interface SavedEstimate {
+  id: string;
+  crop: string;
+  area: number;
+  areaUnit: string;
+  season?: string | null;
+  estimatedLow: number;
+  estimatedExpected: number;
+  estimatedHigh: number;
+  unit: string;
+  netProfitInr?: number | null;
+  roiPercent?: number | null;
+  isHistorical?: boolean;
+  needsRecalculation?: boolean;
+  recalculationReason?: string | null;
+  priceSource?: string;
+  createdAt: string;
+}
+
+export default function YieldPage() {
+  const { farms, selectedFarmId, selectedFarm } = useFarmerContext();
+  const { data, loading, error, calculateYield } = useYieldAI();
+  const { notify } = useToast();
+
+  const [history, setHistory] = useState<SavedEstimate[]>([]);
+  const [deleteId, setDeleteId] = useState<string | null>(null);
+  const [form, setForm] = useState({
+    farmId: selectedFarmId || '',
+    crop: selectedFarm?.cropType || 'Wheat',
+    farmSize: String(selectedFarm?.area || 2),
+    areaUnit: (selectedFarm?.areaUnit as 'acres' | 'hectares' | 'guntha') || 'acres',
+    region: 'Maharashtra',
+    season: 'rabi',
+    sowingDate: '',
+    irrigationType: 'borewell',
+    soilType: 'Loamy',
+    historicalYield: '',
+    expectedPrice: '',
+    investmentCost: '',
+  });
+
+  const loadHistory = useCallback(async () => {
+    try {
+      const res = (await apiService.getYieldHistory()) as { estimates: SavedEstimate[] };
+      setHistory(res.estimates || []);
+    } catch {
+      // non-fatal
+    }
+  }, []);
+
+  useEffect(() => {
+    const id = setTimeout(() => {
+      void loadHistory();
+    }, 0);
+    return () => clearTimeout(id);
+  }, [loadHistory]);
+
+  const runEstimate = async (save: boolean) => {
+    try {
+      await calculateYield({
+        ...form,
+        farmId: form.farmId || null,
+        farmSize: Number(form.farmSize),
+        historicalYield: form.historicalYield ? Number(form.historicalYield) : undefined,
+        expectedPrice: form.expectedPrice ? Number(form.expectedPrice) : undefined,
+        investmentCost: form.investmentCost ? Number(form.investmentCost) : undefined,
+        save,
+      });
+      if (save) {
+        notify('Yield estimate saved to your history.', 'success');
+        loadHistory();
+      }
+    } catch {
+      // error shown by hook
+    }
+  };
+
+  const confirmDelete = async () => {
+    if (!deleteId) return;
+    await apiService.deleteYieldEstimate(deleteId).catch(() => {});
+    setDeleteId(null);
+    loadHistory();
+    notify('Saved estimate removed.', 'success');
+  };
+
+  const rangeChartData = data?.mlAnalysis?.yieldRangeQuintals
+    ? [
+        { band: 'Low (-15%)', value: data.mlAnalysis.yieldRangeQuintals.low, color: '#C26B2B' },
+        { band: 'Baseline', value: data.mlAnalysis.yieldRangeQuintals.expected, color: '#237A3B' },
+        { band: 'High (+15%)', value: data.mlAnalysis.yieldRangeQuintals.high, color: '#0E4D5C' },
+      ]
+    : [];
+
   return (
-    <main className="flex-grow flex flex-col md:flex-row px-margin-desktop gap-gutter py-xl pb-2xl md:pb-xl max-w-[1600px] mx-auto w-full">
-{/*  Left Column: Primary Projections  */}
-<div className="flex-grow flex flex-col gap-gutter min-w-[60%]">
-{/*  Hero Glass Panel  */}
-<div className="glass-panel rounded-2xl p-xl relative overflow-hidden shadow-lg border border-surface-container-high bg-gradient-to-br from-surface to-surface-container-low">
-{/*  Decorative Background Element  */}
-<div className="absolute -right-20 -top-20 w-96 h-96 bg-secondary-fixed/20 rounded-full blur-3xl pointer-events-none"></div>
-<div className="relative z-10">
-<div className="flex justify-between items-start mb-lg">
-<div>
-<h1 className="font-headline-lg text-headline-lg text-primary mb-base">Yield Estimation ROI</h1>
-<p className="font-body-md text-body-md text-on-surface-variant">North Sector • Q3 Projection compared to Q2</p>
-</div>
-<div className="flex gap-sm">
-<button className="bg-surface border border-outline-variant text-on-surface font-label-md text-label-md px-sm py-xs rounded-lg flex items-center gap-xs hover:bg-surface-container transition-colors">
-<span className="material-symbols-outlined text-[18px]">calendar_month</span>
-                                Q3 2024
+    <div className="max-w-7xl mx-auto px-4 md:px-6 lg:px-8 py-6 space-y-6">
+      <PageHeader
+        breadcrumbs={[{ label: 'Dashboard', href: '/dashboard' }, { label: 'Yield Estimator' }]}
+        title="Yield & Profit Estimator"
+        description="Heuristic harvest planning with explicit assumptions, unit conversion, and break-even analysis."
+      />
+
+      <InfoBanner tone="amber">
+        <strong>Planning Estimate Only:</strong> Model outputs represent a heuristic ±15% planning range — <strong>not a guaranteed harvest outcome</strong>. Actual yield depends on weather, soil fertility, seed genetics, and pest pressure. Expected price is left optional (no arbitrary default price is injected).
+      </InfoBanner>
+
+      {history.some((h) => !h.isHistorical && h.needsRecalculation) && (
+        <div role="status" className="p-4 rounded-[12px] bg-[#FBF3DE] border border-[#EED59B] text-xs sm:text-sm text-[#6B4506]">
+          <strong>Review Recommended:</strong> Farm records changed since your last estimate was saved:{' '}
+          {history.find((h) => !h.isHistorical && h.needsRecalculation)?.recalculationReason}
+        </div>
+      )}
+
+      <div className="grid lg:grid-cols-12 gap-6">
+        <DSCard className="lg:col-span-5">
+          <DSCardHeader>
+            <h2 className="text-base font-bold text-[#0D2026]">Estimate Inputs</h2>
+          </DSCardHeader>
+          <DSCardContent>
+            <form
+              onSubmit={(e) => { e.preventDefault(); runEstimate(false); }}
+              className="space-y-4"
+            >
+              <div className="grid sm:grid-cols-2 gap-3">
+                <div>
+                  <Label htmlFor="y-crop" required>Crop</Label>
+                  <Select id="y-crop" value={form.crop} onChange={(e) => setForm({ ...form, crop: e.target.value })}>
+                    {['Wheat', 'Rice', 'Onion', 'Tomato', 'Soybean', 'Cotton', 'Sugarcane', 'Pomegranate', 'Maize', 'Potato'].map((c) => (
+                      <option key={c} value={c}>{c}</option>
+                    ))}
+                  </Select>
+                </div>
+                <div>
+                  <Label htmlFor="y-farm">Linked Farm</Label>
+                  <Select id="y-farm" value={form.farmId} onChange={(e) => setForm({ ...form, farmId: e.target.value })}>
+                    <option value="">Optional</option>
+                    {farms.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
+                  </Select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-3 gap-3">
+                <div className="col-span-2">
+                  <Label htmlFor="y-area" required>Farm Area</Label>
+                  <Input id="y-area" type="number" step="0.1" min="0.1" value={form.farmSize} onChange={(e) => setForm({ ...form, farmSize: e.target.value })} required />
+                </div>
+                <div>
+                  <Label htmlFor="y-unit">Unit</Label>
+                  <Select id="y-unit" value={form.areaUnit} onChange={(e) => setForm({ ...form, areaUnit: e.target.value as 'acres' | 'hectares' | 'guntha' })}>
+                    <option value="acres">Acres</option>
+                    <option value="hectares">Hectares</option>
+                    <option value="guntha">Guntha</option>
+                  </Select>
+                </div>
+              </div>
+
+              <div className="grid sm:grid-cols-2 gap-3">
+                <div>
+                  <Label htmlFor="y-region">Region / State</Label>
+                  <Input id="y-region" value={form.region} onChange={(e) => setForm({ ...form, region: e.target.value })} />
+                </div>
+                <div>
+                  <Label htmlFor="y-season">Season</Label>
+                  <Select id="y-season" value={form.season} onChange={(e) => setForm({ ...form, season: e.target.value })}>
+                    <option value="kharif">Kharif</option>
+                    <option value="rabi">Rabi</option>
+                    <option value="zaid">Zaid</option>
+                    <option value="perennial">Perennial</option>
+                  </Select>
+                </div>
+              </div>
+
+              <div className="grid sm:grid-cols-2 gap-3">
+                <div>
+                  <Label htmlFor="y-irr">Irrigation</Label>
+                  <Select id="y-irr" value={form.irrigationType} onChange={(e) => setForm({ ...form, irrigationType: e.target.value })}>
+                    <option value="rainfed">Rainfed</option>
+                    <option value="canal">Canal</option>
+                    <option value="borewell">Borewell</option>
+                    <option value="drip">Drip</option>
+                    <option value="sprinkler">Sprinkler</option>
+                  </Select>
+                </div>
+                <div>
+                  <Label htmlFor="y-sow">Sowing Date</Label>
+                  <Input id="y-sow" type="date" value={form.sowingDate} onChange={(e) => setForm({ ...form, sowingDate: e.target.value })} />
+                </div>
+              </div>
+
+              <div className="grid sm:grid-cols-2 gap-3">
+                <div>
+                  <Label htmlFor="y-price">Expected Price (₹/q)</Label>
+                  <Input id="y-price" type="number" min="0" value={form.expectedPrice} onChange={(e) => setForm({ ...form, expectedPrice: e.target.value })} />
+                </div>
+                <div>
+                  <Label htmlFor="y-cost">Investment Cost (₹)</Label>
+                  <Input id="y-cost" type="number" min="0" value={form.investmentCost} onChange={(e) => setForm({ ...form, investmentCost: e.target.value })} placeholder="Auto baseline if blank" />
+                </div>
+              </div>
+
+              <div>
+                <Label htmlFor="y-hist">Historical Yield (q/acre, optional)</Label>
+                <Input id="y-hist" type="number" step="0.1" min="0" value={form.historicalYield} onChange={(e) => setForm({ ...form, historicalYield: e.target.value })} placeholder="Used as context note" />
+              </div>
+
+              {error && <ErrorBanner message={error.message} />}
+
+              <div className="grid grid-cols-2 gap-2.5 pt-2">
+                <DSButton type="submit" loading={loading}>
+                  <Calculator className="w-4 h-4" /> Calculate
+                </DSButton>
+                <DSButton type="button" variant="secondary" loading={loading} onClick={() => runEstimate(true)}>
+                  <Save className="w-4 h-4" /> Calculate & Save
+                </DSButton>
+              </div>
+            </form>
+          </DSCardContent>
+        </DSCard>
+
+        <div className="lg:col-span-7 space-y-6">
+          <DSCard>
+            <DSCardHeader>
+              <h2 className="text-base font-bold text-[#0D2026]">Projection & Assumptions</h2>
+              {data?.mlAnalysis?.modelVersion && <Badge tone="neutral">{data.mlAnalysis.modelVersion}</Badge>}
+            </DSCardHeader>
+            <DSCardContent>
+              {!data ? (
+                <EmptyState
+                  icon={<LineChart className="w-5 h-5" />}
+                  title="Enter crop inputs to estimate range"
+                  description="See low/baseline/high yield bands, break-even price, and documented model assumptions."
+                />
+              ) : (
+                <div className="space-y-5">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    <div className="p-3.5 rounded-xl bg-[#F7F9F7] border border-[#D5E0DE]">
+                      <span className="text-[10px] font-bold uppercase text-[#536B72]">Est. Range</span>
+                      <p className="text-base font-extrabold text-[#0E4D5C] mt-1 tabular-nums">{data.estimatedYield}</p>
+                    </div>
+                    <div className="p-3.5 rounded-xl bg-[#F7F9F7] border border-[#D5E0DE]">
+                      <span className="text-[10px] font-bold uppercase text-[#536B72]">Gross Value</span>
+                      <p className="text-base font-extrabold text-[#0D2026] mt-1 tabular-nums">{data.grossIncome}</p>
+                    </div>
+                    <div className="p-3.5 rounded-xl bg-[#E6F1F3] border border-[#BDD8DC]">
+                      <span className="text-[10px] font-bold uppercase text-[#237A3B]">Est. Net</span>
+                      <p className="text-base font-extrabold text-[#0E4D5C] mt-1 tabular-nums">{data.netProfit}</p>
+                    </div>
+                    <div className="p-3.5 rounded-xl bg-[#F7F9F7] border border-[#D5E0DE]">
+                      <span className="text-[10px] font-bold uppercase text-[#536B72]">Break-Even</span>
+                      <p className="text-base font-extrabold text-[#0D2026] mt-1 tabular-nums">
+                        {data.mlAnalysis?.breakEvenPricePerQuintal ? `₹${data.mlAnalysis.breakEvenPricePerQuintal}/q` : '—'}
+                      </p>
+                    </div>
+                  </div>
+
+                  {rangeChartData.length > 0 && (
+                    <div className="h-56">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <BarChart data={rangeChartData}>
+                          <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E3ECEB" />
+                          <XAxis dataKey="band" tick={{ fontSize: 12, fill: '#3B5259' }} />
+                          <YAxis tick={{ fontSize: 12, fill: '#3B5259' }} unit=" q" />
+                          <Tooltip />
+                          <Bar dataKey="value" radius={[8, 8, 0, 0]} maxBarSize={64}>
+                            {rangeChartData.map((entry, idx) => <Cell key={idx} fill={entry.color} />)}
+                          </Bar>
+                        </BarChart>
+                      </ResponsiveContainer>
+                    </div>
+                  )}
+
+                  {data.assumptions && data.assumptions.length > 0 && (
+                    <div className="p-4 rounded-xl bg-[#F7F9F7] border border-[#D5E0DE] text-xs space-y-1">
+                      <strong className="text-[#0D2026] uppercase tracking-wider text-[11px] block mb-1">Calculation Assumptions</strong>
+                      {data.assumptions.map((a, i) => <p key={i} className="text-[#3B5259]">• {a}</p>)}
+                    </div>
+                  )}
+
+                  {data.limitations && (
+                    <p className="text-xs text-[#7A4F07] bg-[#FBF3DE] border border-[#EED59B] rounded-xl p-3">
+                      <strong>Limitations:</strong> {data.limitations}
+                    </p>
+                  )}
+                </div>
+              )}
+            </DSCardContent>
+          </DSCard>
+
+          <DSCard>
+            <DSCardHeader>
+              <h2 className="text-base font-bold text-[#0D2026]">Saved Estimates ({history.length})</h2>
+            </DSCardHeader>
+            <DSCardContent>
+              {history.length === 0 ? (
+                <p className="text-xs text-[#536B72] text-center py-6">No saved estimates yet. Use &quot;Calculate &amp; Save&quot; to persist scenarios.</p>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead className="bg-[#EDF3F2] text-[#3B5259]">
+                      <tr>
+                        <th className="px-3 py-2">Crop</th>
+                        <th className="px-3 py-2">Area</th>
+                        <th className="px-3 py-2">Range</th>
+                        <th className="px-3 py-2">Status</th>
+                        <th className="px-3 py-2">ROI</th>
+                        <th className="px-3 py-2 text-right">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#E3ECEB]">
+                      {history.map((h) => (
+                        <tr key={h.id}>
+                          <td className="px-3 py-2.5 font-semibold text-[#0D2026]">{h.crop}</td>
+                          <td className="px-3 py-2.5 tabular-nums">{h.area} {h.areaUnit}</td>
+                          <td className="px-3 py-2.5 tabular-nums">{h.estimatedLow}–{h.estimatedHigh} {h.unit}</td>
+                          <td className="px-3 py-2.5">
+                            {h.isHistorical ? (
+                              <Badge tone="neutral">Historical</Badge>
+                            ) : h.needsRecalculation ? (
+                              <Badge tone="amber">Needs Review</Badge>
+                            ) : (
+                              <Badge tone="sage">Active</Badge>
+                            )}
+                          </td>
+                          <td className="px-3 py-2.5 tabular-nums">{h.roiPercent != null ? `${h.roiPercent}%` : '—'}</td>
+                          <td className="px-3 py-2.5 text-right">
+                            <button type="button" onClick={() => setDeleteId(h.id)} aria-label="Delete estimate" className="text-[#B42318] hover:underline cursor-pointer">
+                              <Trash2 className="w-3.5 h-3.5 inline" />
                             </button>
-<button className="bg-on-tertiary-container text-on-primary font-label-md text-label-md px-sm py-xs rounded-lg hover:opacity-90 transition-opacity shadow-sm">
-                                Export Report
-                            </button>
-</div>
-</div>
-{/*  Topline Metrics  */}
-<div className="grid grid-cols-1 md:grid-cols-3 gap-gutter mt-xl">
-<div className="bg-white/60 p-lg rounded-xl border border-white/40">
-<div className="flex items-center gap-sm mb-sm text-on-surface-variant">
-<span className="material-symbols-outlined text-secondary">monetization_on</span>
-<span className="font-label-sm text-label-sm uppercase tracking-wider">Projected Revenue</span>
-</div>
-<div className="font-display-lg text-display-lg text-primary">$142.5k</div>
-<div className="flex items-center gap-base mt-xs text-secondary font-label-sm text-label-sm">
-<span className="material-symbols-outlined text-[16px]">trending_up</span>
-                                +12.4% vs last season
-                            </div>
-</div>
-<div className="bg-white/60 p-lg rounded-xl border border-white/40">
-<div className="flex items-center gap-sm mb-sm text-on-surface-variant">
-<span className="material-symbols-outlined text-on-tertiary-container">payments</span>
-<span className="font-label-sm text-label-sm uppercase tracking-wider">Total Expenses</span>
-</div>
-<div className="font-display-lg text-display-lg text-primary">$48.2k</div>
-<div className="flex items-center gap-base mt-xs text-error font-label-sm text-label-sm">
-<span className="material-symbols-outlined text-[16px]">trending_up</span>
-                                +2.1% vs last season
-                            </div>
-</div>
-<div className="bg-primary-container p-lg rounded-xl shadow-md border border-primary/10 relative overflow-hidden">
-<div className="absolute -right-4 -bottom-4 opacity-10">
-<span className="material-symbols-outlined text-[120px]">account_balance</span>
-</div>
-<div className="relative z-10">
-<div className="flex items-center gap-sm mb-sm text-primary-fixed">
-<span className="material-symbols-outlined">donut_large</span>
-<span className="font-label-sm text-label-sm uppercase tracking-wider">Estimated ROI</span>
-</div>
-<div className="font-display-lg text-display-lg text-on-primary">195%</div>
-<div className="flex items-center gap-base mt-xs text-secondary-fixed font-label-sm text-label-sm">
-<span className="material-symbols-outlined text-[16px]">check_circle</span>
-                                    On track for optimization goal
-                                </div>
-</div>
-</div>
-</div>
-</div>
-</div>
-{/*  Crop Comparison Chart  */}
-<div className="bg-surface-container-lowest rounded-2xl p-xl shadow-lg border border-surface-container-highest">
-<div className="flex justify-between items-center mb-xl">
-<h2 className="font-headline-md text-headline-md text-primary">Yield Distribution &amp; Profit Optimization</h2>
-<div className="flex gap-md font-label-sm text-label-sm">
-<div className="flex items-center gap-xs"><div className="w-3 h-3 rounded-sm bg-on-tertiary-container"></div> Wheat (Winter)</div>
-<div className="flex items-center gap-xs"><div className="w-3 h-3 rounded-sm bg-secondary"></div> Soybeans (Rotation)</div>
-</div>
-</div>
-{/*  Mock Bar Chart Area  */}
-<div className="h-[300px] w-full flex items-end justify-between px-md pt-lg relative border-b border-l border-outline-variant/50 pb-sm">
-{/*  Y Axis Lines  */}
-<div className="absolute w-full top-0 left-0 border-t border-outline-variant/20 border-dashed"></div>
-<div className="absolute w-full top-1/4 left-0 border-t border-outline-variant/20 border-dashed"></div>
-<div className="absolute w-full top-2/4 left-0 border-t border-outline-variant/20 border-dashed"></div>
-<div className="absolute w-full top-3/4 left-0 border-t border-outline-variant/20 border-dashed"></div>
-{/*  Y Axis Labels  */}
-<div className="absolute -left-12 bottom-0 font-label-sm text-label-sm text-outline-variant">0k</div>
-<div className="absolute -left-14 top-3/4 -translate-y-1/2 font-label-sm text-label-sm text-outline-variant">25k</div>
-<div className="absolute -left-14 top-2/4 -translate-y-1/2 font-label-sm text-label-sm text-outline-variant">50k</div>
-<div className="absolute -left-14 top-1/4 -translate-y-1/2 font-label-sm text-label-sm text-outline-variant">75k</div>
-<div className="absolute -left-14 top-0 -translate-y-1/2 font-label-sm text-label-sm text-outline-variant">100k</div>
-{/*  Bars  */}
-<div className="relative w-16 h-full flex items-end justify-center group z-10 cursor-pointer">
-<div className="absolute -bottom-8 font-label-sm text-label-sm text-on-surface-variant">Field A</div>
-<div className="w-6 chart-bar-wheat rounded-t-sm h-[60%] mr-1 hover:brightness-110 transition-all shadow-sm"></div>
-<div className="w-6 chart-bar-soy rounded-t-sm h-[40%] hover:brightness-110 transition-all shadow-sm"></div>
-<div className="absolute -top-10 opacity-0 group-hover:opacity-100 transition-opacity bg-inverse-surface text-inverse-on-surface font-label-sm text-label-sm p-xs rounded whitespace-nowrap z-20">Total: 85k (Opt: Wheat)</div>
-</div>
-<div className="relative w-16 h-full flex items-end justify-center group z-10 cursor-pointer">
-<div className="absolute -bottom-8 font-label-sm text-label-sm text-on-surface-variant">Field B</div>
-<div className="w-6 chart-bar-wheat rounded-t-sm h-[30%] mr-1 hover:brightness-110 transition-all shadow-sm"></div>
-<div className="w-6 chart-bar-soy rounded-t-sm h-[80%] hover:brightness-110 transition-all shadow-sm"></div>
-<div className="absolute -top-10 opacity-0 group-hover:opacity-100 transition-opacity bg-inverse-surface text-inverse-on-surface font-label-sm text-label-sm p-xs rounded whitespace-nowrap z-20">Total: 92k (Opt: Soy)</div>
-</div>
-<div className="relative w-16 h-full flex items-end justify-center group z-10 cursor-pointer">
-<div className="absolute -bottom-8 font-label-sm text-label-sm text-on-surface-variant">Field C</div>
-<div className="w-6 chart-bar-wheat rounded-t-sm h-[75%] mr-1 hover:brightness-110 transition-all shadow-sm"></div>
-<div className="w-6 chart-bar-soy rounded-t-sm h-[20%] hover:brightness-110 transition-all shadow-sm"></div>
-</div>
-<div className="relative w-16 h-full flex items-end justify-center group z-10 cursor-pointer">
-<div className="absolute -bottom-8 font-label-sm text-label-sm text-on-surface-variant">Field D</div>
-<div className="w-6 chart-bar-wheat rounded-t-sm h-[45%] mr-1 hover:brightness-110 transition-all shadow-sm"></div>
-<div className="w-6 chart-bar-soy rounded-t-sm h-[65%] hover:brightness-110 transition-all shadow-sm"></div>
-</div>
-<div className="relative w-16 h-full flex items-end justify-center group z-10 cursor-pointer">
-<div className="absolute -bottom-8 font-label-sm text-label-sm text-on-surface-variant">Field E</div>
-<div className="w-6 chart-bar-wheat rounded-t-sm h-[85%] mr-1 hover:brightness-110 transition-all shadow-sm"></div>
-<div className="w-6 chart-bar-soy rounded-t-sm h-[10%] hover:brightness-110 transition-all shadow-sm"></div>
-</div>
-</div>
-</div>
-</div>
-{/*  Right Column: Details & Breakdown  */}
-<div className="flex flex-col gap-gutter w-full md:w-[350px] shrink-0">
-{/*  Expense Breakdown  */}
-<div className="bg-surface-container-lowest rounded-2xl p-lg shadow-sm border border-surface-container-highest">
-<h3 className="font-headline-md text-headline-md text-primary mb-lg flex items-center gap-sm">
-<span className="material-symbols-outlined text-secondary">pie_chart</span>
-                    Expense Breakdown
-                </h3>
-<div className="space-y-sm">
-{/*  Seed Costs  */}
-<div>
-<div className="flex justify-between font-label-md text-label-md mb-base">
-<span className="text-on-surface">Seed &amp; Fertilizers</span>
-<span className="text-primary">$18.5k</span>
-</div>
-<div className="w-full bg-surface-container h-2 rounded-full overflow-hidden">
-<div className="bg-secondary h-full" style={{ width: '38%' }}></div>
-</div>
-</div>
-{/*  Labor  */}
-<div>
-<div className="flex justify-between font-label-md text-label-md mb-base">
-<span className="text-on-surface">Labor</span>
-<span className="text-primary">$12.0k</span>
-</div>
-<div className="w-full bg-surface-container h-2 rounded-full overflow-hidden">
-<div className="bg-on-tertiary-container h-full" style={{ width: '25%' }}></div>
-</div>
-</div>
-{/*  Machinery & Fuel  */}
-<div>
-<div className="flex justify-between font-label-md text-label-md mb-base">
-<span className="text-on-surface">Machinery &amp; Fuel</span>
-<span className="text-primary">$9.8k</span>
-</div>
-<div className="w-full bg-surface-container h-2 rounded-full overflow-hidden">
-<div className="bg-outline h-full" style={{ width: '20%' }}></div>
-</div>
-</div>
-{/*  Irrigation & Water  */}
-<div>
-<div className="flex justify-between font-label-md text-label-md mb-base">
-<span className="text-on-surface">Irrigation</span>
-<span className="text-primary">$7.9k</span>
-</div>
-<div className="w-full bg-surface-container h-2 rounded-full overflow-hidden">
-<div className="bg-inverse-primary h-full" style={{ width: '17%' }}></div>
-</div>
-</div>
-</div>
-<div className="mt-lg pt-sm border-t border-outline-variant/30 text-center">
-<button className="text-secondary font-label-md text-label-md hover:text-primary transition-colors">View Detailed Ledger</button>
-</div>
-</div>
-{/*  Market Trends  */}
-<div className="bg-surface-container-lowest rounded-2xl p-lg shadow-sm border border-surface-container-highest flex-grow">
-<h3 className="font-headline-md text-headline-md text-primary mb-lg flex items-center gap-sm">
-<span className="material-symbols-outlined text-on-tertiary-container">query_stats</span>
-                    Market Trends
-                </h3>
-<div className="space-y-md">
-{/*  Trend Item 1  */}
-<div className="flex items-start gap-sm p-sm rounded-lg bg-surface-container-low border border-outline-variant/20 hover:bg-surface-container transition-colors cursor-pointer">
-<div className="w-10 h-10 rounded-full bg-secondary-container text-on-secondary-container flex items-center justify-center shrink-0">
-<span className="material-symbols-outlined">grass</span>
-</div>
-<div>
-<div className="font-label-md text-label-md text-on-surface">Wheat Futures (Dec)</div>
-<div className="font-body-md text-body-md text-on-surface-variant flex items-center gap-xs">
-                                $6.45/bu 
-                                <span className="text-secondary font-label-sm text-label-sm flex items-center"><span className="material-symbols-outlined text-[14px]">arrow_upward</span> 0.12</span>
-</div>
-</div>
-</div>
-{/*  Trend Item 2  */}
-<div className="flex items-start gap-sm p-sm rounded-lg bg-surface-container-low border border-outline-variant/20 hover:bg-surface-container transition-colors cursor-pointer">
-<div className="w-10 h-10 rounded-full bg-tertiary-container text-on-tertiary flex items-center justify-center shrink-0">
-<span className="material-symbols-outlined">eco</span>
-</div>
-<div>
-<div className="font-label-md text-label-md text-on-surface">Soybean Demand</div>
-<div className="font-body-md text-body-md text-on-surface-variant flex items-center gap-xs">
-                                High Export Vol.
-                                <span className="text-secondary font-label-sm text-label-sm flex items-center"><span className="material-symbols-outlined text-[14px]">arrow_upward</span></span>
-</div>
-</div>
-</div>
-{/*  AI Insight  */}
-<div className="mt-lg p-sm rounded-xl bg-inverse-surface text-inverse-on-surface relative overflow-hidden group">
-<div className="absolute right-0 top-0 w-16 h-16 bg-gradient-to-bl from-primary to-transparent opacity-20 group-hover:opacity-40 transition-opacity"></div>
-<div className="flex items-center gap-xs mb-xs text-secondary-fixed">
-<span className="material-symbols-outlined text-[18px]">psychology</span>
-<span className="font-label-sm text-label-sm uppercase tracking-wider">AI Suggestion</span>
-</div>
-<p className="font-body-md text-body-md text-sm">Shift 15% of Field D allocation to Winter Wheat based on predicted Q4 moisture levels and current market trajectory.</p>
-<button className="mt-sm font-label-md text-label-md text-primary-fixed hover:text-white transition-colors flex items-center gap-xs">
-                            Apply Optimization <span className="material-symbols-outlined text-[16px]">arrow_forward</span>
-</button>
-</div>
-</div>
-</div>
-</div>
-</main>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </DSCardContent>
+          </DSCard>
+        </div>
+      </div>
+
+      <ConfirmDialog
+        open={Boolean(deleteId)}
+        onClose={() => setDeleteId(null)}
+        onConfirm={confirmDelete}
+        title="Delete Saved Estimate?"
+        description="This removes the saved yield projection from your account."
+        confirmLabel="Delete"
+        destructive
+      />
+    </div>
   );
 }

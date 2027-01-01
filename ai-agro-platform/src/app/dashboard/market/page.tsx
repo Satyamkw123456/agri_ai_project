@@ -1,161 +1,242 @@
-export default function Page() {
+'use client';
+
+import { useState, useEffect, useCallback, useMemo } from 'react';
+import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
+import { Search, Download, ShoppingCart, RefreshCw } from 'lucide-react';
+import { apiService } from '@/services/apiService';
+import { nativeFiles } from '@/lib/native/platform';
+import type { MarketPriceRecord } from '@/hooks/useLiveFeeds';
+import {
+  PageHeader,
+  DSCard,
+  DSCardHeader,
+  DSCardContent,
+  DSButton,
+  DataStatusBadge,
+  Input,
+  Select,
+  InfoBanner,
+  ErrorBanner,
+  EmptyState,
+  TableSkeleton,
+} from '@/components/ui/primitives';
+
+function safeCsvCell(v: unknown) {
+  const s = String(v ?? '');
+  const safe = /^[\s]*[=+\-@\t\r\n]/.test(s) ? `'${s}` : s;
+  return `"${safe.replace(/"/g, '""')}"`;
+}
+
+export default function MarketPage() {
+  const [prices, setPrices] = useState<MarketPriceRecord[]>([]);
+  const [dataStatus, setDataStatus] = useState('unavailable');
+  const [source, setSource] = useState('');
+  const [lastUpdated, setLastUpdated] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const [states, setStates] = useState<string[]>([]);
+  const [crops, setCrops] = useState<string[]>([]);
+  const [search, setSearch] = useState('');
+  const [stateFilter, setStateFilter] = useState('ALL');
+  const [cropFilter, setCropFilter] = useState('ALL');
+  const [marketFilter, setMarketFilter] = useState('');
+
+  const loadFilters = useCallback(async () => {
+    const [st, cr] = await Promise.allSettled([
+      apiService.getMarketStates() as Promise<string[]>,
+      apiService.getAvailableCrops() as Promise<string[]>,
+    ]);
+    if (st.status === 'fulfilled') setStates(st.value || []);
+    if (cr.status === 'fulfilled') setCrops(cr.value || []);
+  }, []);
+
+  const loadPrices = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = (await apiService.getMarketPricesMeta({
+        state: stateFilter !== 'ALL' ? stateFilter : undefined,
+        crop: cropFilter !== 'ALL' ? cropFilter : undefined,
+        market: marketFilter || undefined,
+        search: search || undefined,
+        limit: 150,
+      })) as {
+        prices: MarketPriceRecord[];
+        dataStatus: string;
+        source: string;
+        lastUpdated: string | null;
+      };
+      setPrices(res.prices || []);
+      setDataStatus(res.dataStatus || 'unavailable');
+      setSource(res.source || 'none');
+      setLastUpdated(res.lastUpdated || null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to fetch market prices.');
+    } finally {
+      setLoading(false);
+    }
+  }, [stateFilter, cropFilter, marketFilter, search]);
+
+  useEffect(() => {
+    loadFilters();
+  }, [loadFilters]);
+
+  useEffect(() => {
+    loadPrices();
+  }, [loadPrices]);
+
+  const exportCsv = () => {
+    if (!prices.length) return;
+    const headers = ['Commodity', 'Variety', 'Mandi', 'District', 'State', 'Price', 'Unit', 'Source', 'Status', 'Reported Date'];
+    const rows = prices.map((p) =>
+      [p.crop, p.variety, p.mandi, p.district, p.state, p.price, p.unit || 'Rs/Quintal', p.source || '', p.dataStatus || '', p.reportedDate || p.date]
+        .map(safeCsvCell)
+        .join(',')
+    );
+    const blob = new Blob([`\uFEFF${headers.join(',')}\r\n${rows.join('\r\n')}`], { type: 'text/csv;charset=utf-8' });
+    void nativeFiles.saveAndShareBlob(blob, `mandi-prices-${new Date().toISOString().slice(0, 10)}.csv`);
+  };
+
+  const chartData = useMemo(() => {
+    return prices.slice(0, 12).map((p) => ({
+      label: `${p.crop} (${p.mandi.slice(0, 10)})`,
+      price: p.price,
+    }));
+  }, [prices]);
+
   return (
-    <main className="flex-1 min-w-0 flex flex-col gap-lg h-full overflow-y-auto pb-xl pr-xs">
-{/*  Commodity Insights Hero (Glassmorphism + Dark Gradient)  */}
-<section className="bg-linear-to-br from-primary to-primary-container text-on-primary rounded-2xl p-xl relative overflow-hidden shadow-lg shrink-0 group">
-{/*  Background decorative elements  */}
-<div className="absolute inset-0 opacity-10 bg-[url('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNjAiIGhlaWdodD0iNjAiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+PGNpcmNsZSBjeD0iMzAiIGN5PSIzMCIgcj0iMSIgZmlsbD0iI0ZGRiIvPjwvc3ZnPg==')] pointer-events-none"></div>
-<div className="absolute -right-20 -top-20 w-64 h-64 bg-secondary rounded-full blur-[80px] opacity-50"></div>
-<div className="relative z-10 glass-hero bg-surface-container-lowest/5 border border-surface-container-lowest/10 rounded-xl p-lg flex flex-col md:flex-row gap-lg justify-between items-start md:items-center">
-<div className="flex flex-col gap-sm max-w-md">
-<div className="flex items-center gap-xs">
-<span className="material-symbols-outlined text-secondary-fixed">trending_up</span>
-<span className="font-label-sm text-label-sm text-secondary-fixed tracking-wider uppercase">Live Market Pulse</span>
-</div>
-<h2 className="font-headline-lg text-headline-lg font-bold">Commodity Insights</h2>
-<p className="font-body-md text-body-md text-primary-fixed-dim opacity-90">Real-time analysis of Wheat and Rice pricing across major national mandis. Volatility is currently low.</p>
-</div>
-{/*  Trend Sparklines (Simulated)  */}
-<div className="flex gap-md w-full md:w-auto">
-<div className="bg-surface-container-lowest/10 rounded-lg p-sm border border-surface-container-lowest/20 flex-1 md:w-40 flex flex-col gap-xs">
-<div className="flex justify-between items-center">
-<span className="font-label-sm text-label-sm text-surface-container-lowest opacity-80">Wheat (Premium)</span>
-<span className="font-label-sm text-label-sm text-secondary-container">+1.2%</span>
-</div>
-<span className="font-headline-md text-headline-md font-bold">₹2,840<span className="text-label-sm font-normal opacity-70">/q</span></span>
-{/*  SVG Sparkline  */}
-<svg className="w-full h-8 mt-1" preserveAspectRatio="none" viewBox="0 0 100 30">
-<path d="M0 25 Q 20 15, 40 20 T 70 10 T 100 5" fill="none" stroke="#aeeecb" strokeLinecap="round" strokeWidth="2"></path>
-</svg>
-</div>
-<div className="bg-surface-container-lowest/10 rounded-lg p-sm border border-surface-container-lowest/20 flex-1 md:w-40 flex flex-col gap-xs">
-<div className="flex justify-between items-center">
-<span className="font-label-sm text-label-sm text-surface-container-lowest opacity-80">Rice (Basmati)</span>
-<span className="font-label-sm text-label-sm text-error-container">-0.5%</span>
-</div>
-<span className="font-headline-md text-headline-md font-bold">₹4,120<span className="text-label-sm font-normal opacity-70">/q</span></span>
-{/*  SVG Sparkline  */}
-<svg className="w-full h-8 mt-1" preserveAspectRatio="none" viewBox="0 0 100 30">
-<path d="M0 10 Q 20 20, 40 15 T 70 25 T 100 20" fill="none" stroke="#ffdad6" strokeLinecap="round" strokeWidth="2"></path>
-</svg>
-</div>
-</div>
-</div>
-</section>
-{/*  Interactive Data Table  */}
-<section className="bg-surface-container-lowest rounded-2xl shadow-[0px_4px_20px_rgba(27,67,50,0.08)] flex-1 flex flex-col overflow-hidden border border-outline-variant/10">
-<div className="p-lg border-b border-outline-variant/20 flex justify-between items-center">
-<h3 className="font-headline-md text-[20px] font-bold text-on-surface">Active Mandi Rates</h3>
-<button className="text-primary hover:bg-surface-container rounded-lg p-xs transition-colors flex items-center gap-xs font-label-sm text-label-sm">
-<span className="material-symbols-outlined text-[18px]">download</span> Export
-                    </button>
-</div>
-<div className="overflow-x-auto flex-1">
-<table className="w-full text-left border-collapse">
-<thead className="bg-primary/5 text-primary sticky top-0 backdrop-blur-sm z-10">
-<tr>
-<th className="py-sm px-lg font-label-md text-label-md font-semibold border-b border-outline-variant/20">Mandi</th>
-<th className="py-sm px-lg font-label-md text-label-md font-semibold border-b border-outline-variant/20">Location</th>
-<th className="py-sm px-lg font-label-md text-label-md font-semibold border-b border-outline-variant/20">Price (₹/q)</th>
-<th className="py-sm px-lg font-label-md text-label-md font-semibold border-b border-outline-variant/20">24h Change</th>
-<th className="py-sm px-lg font-label-md text-label-md font-semibold border-b border-outline-variant/20 text-right">Action</th>
-</tr>
-</thead>
-<tbody className="font-body-md text-body-md text-on-surface-variant divide-y divide-outline-variant/20">
-{/*  Row 1  */}
-<tr className="hover:bg-surface-container-lowest/50 transition-colors group">
-<td className="py-md px-lg font-medium text-on-surface flex items-center gap-xs">
-<span className="w-2 h-2 rounded-full bg-secondary"></span> Azadpur
-                                </td>
-<td className="py-md px-lg">New Delhi, DL</td>
-<td className="py-md px-lg font-semibold text-on-surface">₹2,850</td>
-<td className="py-md px-lg">
-<span className="inline-flex items-center gap-base px-2 py-1 rounded-full bg-secondary/10 text-secondary font-label-sm text-label-sm">
-<span className="material-symbols-outlined text-[14px]">arrow_upward</span> 2.4%
-                                    </span>
-</td>
-<td className="py-md px-lg text-right">
-<button className="bg-on-tertiary-container text-surface-container-lowest font-label-md text-label-md px-sm py-xs rounded-xl hover:bg-tertiary-container transition-colors shadow-sm opacity-90 group-hover:opacity-100">
-                                        Sell Now
-                                    </button>
-</td>
-</tr>
-{/*  Row 2  */}
-<tr className="hover:bg-surface-container-lowest/50 transition-colors group">
-<td className="py-md px-lg font-medium text-on-surface flex items-center gap-xs">
-<span className="w-2 h-2 rounded-full bg-outline-variant"></span> Lasalgaon
-                                </td>
-<td className="py-md px-lg">Nashik, MH</td>
-<td className="py-md px-lg font-semibold text-on-surface">₹2,420</td>
-<td className="py-md px-lg">
-<span className="inline-flex items-center gap-base px-2 py-1 rounded-full bg-error/10 text-error font-label-sm text-label-sm">
-<span className="material-symbols-outlined text-[14px]">arrow_downward</span> 1.1%
-                                    </span>
-</td>
-<td className="py-md px-lg text-right">
-<button className="bg-on-tertiary-container text-surface-container-lowest font-label-md text-label-md px-sm py-xs rounded-xl hover:bg-tertiary-container transition-colors shadow-sm opacity-90 group-hover:opacity-100">
-                                        Sell Now
-                                    </button>
-</td>
-</tr>
-{/*  Row 3  */}
-<tr className="hover:bg-surface-container-lowest/50 transition-colors group">
-<td className="py-md px-lg font-medium text-on-surface flex items-center gap-xs">
-<span className="w-2 h-2 rounded-full bg-secondary"></span> Unjha
-                                </td>
-<td className="py-md px-lg">Mehsana, GJ</td>
-<td className="py-md px-lg font-semibold text-on-surface">₹3,100</td>
-<td className="py-md px-lg">
-<span className="inline-flex items-center gap-base px-2 py-1 rounded-full bg-secondary/10 text-secondary font-label-sm text-label-sm">
-<span className="material-symbols-outlined text-[14px]">arrow_upward</span> 0.8%
-                                    </span>
-</td>
-<td className="py-md px-lg text-right">
-<button className="bg-on-tertiary-container text-surface-container-lowest font-label-md text-label-md px-sm py-xs rounded-xl hover:bg-tertiary-container transition-colors shadow-sm opacity-90 group-hover:opacity-100">
-                                        Sell Now
-                                    </button>
-</td>
-</tr>
-{/*  Row 4  */}
-<tr className="hover:bg-surface-container-lowest/50 transition-colors group">
-<td className="py-md px-lg font-medium text-on-surface flex items-center gap-xs">
-<span className="w-2 h-2 rounded-full bg-secondary"></span> Vashi APMC
-                                </td>
-<td className="py-md px-lg">Mumbai, MH</td>
-<td className="py-md px-lg font-semibold text-on-surface">₹2,980</td>
-<td className="py-md px-lg">
-<span className="inline-flex items-center gap-base px-2 py-1 rounded-full bg-secondary/10 text-secondary font-label-sm text-label-sm">
-<span className="material-symbols-outlined text-[14px]">arrow_upward</span> 4.2%
-                                    </span>
-</td>
-<td className="py-md px-lg text-right">
-<button className="bg-on-tertiary-container text-surface-container-lowest font-label-md text-label-md px-sm py-xs rounded-xl hover:bg-tertiary-container transition-colors shadow-sm opacity-90 group-hover:opacity-100">
-                                        Sell Now
-                                    </button>
-</td>
-</tr>
-{/*  Row 5  */}
-<tr className="hover:bg-surface-container-lowest/50 transition-colors group">
-<td className="py-md px-lg font-medium text-on-surface flex items-center gap-xs">
-<span className="w-2 h-2 rounded-full bg-outline-variant"></span> Narela
-                                </td>
-<td className="py-md px-lg">Delhi, DL</td>
-<td className="py-md px-lg font-semibold text-on-surface">₹2,750</td>
-<td className="py-md px-lg">
-<span className="inline-flex items-center gap-base px-2 py-1 rounded-full bg-surface-variant text-on-surface-variant font-label-sm text-label-sm">
-<span className="material-symbols-outlined text-[14px]">horizontal_rule</span> 0.0%
-                                    </span>
-</td>
-<td className="py-md px-lg text-right">
-<button className="border-[1.5px] border-primary text-primary font-label-md text-label-md px-sm py-xs rounded-xl hover:bg-primary/5 transition-colors opacity-90 group-hover:opacity-100">
-                                        Details
-                                    </button>
-</td>
-</tr>
-</tbody>
-</table>
-</div>
-</section>
-</main>
+    <div className="max-w-7xl mx-auto px-4 md:px-6 lg:px-8 py-6 space-y-6">
+      <PageHeader
+        breadcrumbs={[{ label: 'Dashboard', href: '/dashboard' }, { label: 'Market Prices' }]}
+        title="Market & Mandi Prices"
+        description="Reported commodity prices from configured Agmarknet feeds with clear source attribution and data freshness labels."
+        actions={
+          <>
+            <DataStatusBadge status={dataStatus} />
+            <DSButton size="sm" variant="outline" onClick={loadPrices}>
+              <RefreshCw className="w-4 h-4" /> Refresh
+            </DSButton>
+            <DSButton size="sm" disabled={!prices.length} onClick={exportCsv}>
+              <Download className="w-4 h-4" /> Export CSV
+            </DSButton>
+          </>
+        }
+      />
+
+      <InfoBanner tone={dataStatus === 'live' ? 'sage' : 'amber'}>
+        <strong>Source Attribution:</strong> Source: <strong className="uppercase">{source || 'none'}</strong> · Last sync:{' '}
+        <strong>{lastUpdated ? new Date(lastUpdated).toLocaleString() : 'Not synced yet'}</strong>.
+        {dataStatus !== 'live' && ' Prices displayed below are not labeled as live real-time quotes.'}
+      </InfoBanner>
+
+      {/* Filters */}
+      <DSCard>
+        <DSCardContent className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="relative">
+            <Search className="w-4 h-4 text-[#536B72] absolute left-3 top-1/2 -translate-y-1/2" />
+            <Input
+              aria-label="Search commodity or mandi"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search crop, variety, mandi..."
+              className="pl-9"
+            />
+          </div>
+          <Select aria-label="State filter" value={stateFilter} onChange={(e) => setStateFilter(e.target.value)}>
+            <option value="ALL">All States</option>
+            {states.map((s) => <option key={s} value={s}>{s}</option>)}
+          </Select>
+          <Select aria-label="Crop filter" value={cropFilter} onChange={(e) => setCropFilter(e.target.value)}>
+            <option value="ALL">All Commodities</option>
+            {crops.map((c) => <option key={c} value={c}>{c}</option>)}
+          </Select>
+          <Input
+            aria-label="Market filter"
+            value={marketFilter}
+            onChange={(e) => setMarketFilter(e.target.value)}
+            placeholder="Filter mandi name..."
+          />
+        </DSCardContent>
+      </DSCard>
+
+      {error && <ErrorBanner message={error} onRetry={loadPrices} />}
+
+      {chartData.length > 0 && (
+        <DSCard>
+          <DSCardHeader>
+            <h2 className="text-base font-bold text-[#0D2026]">Reported Modal Price Comparison (₹/Quintal)</h2>
+          </DSCardHeader>
+          <DSCardContent>
+            <div className="h-64">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={chartData}>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E3ECEB" />
+                  <XAxis dataKey="label" tick={{ fontSize: 10, fill: '#3B5259' }} interval={0} angle={-15} textAnchor="end" height={50} />
+                  <YAxis tick={{ fontSize: 11, fill: '#3B5259' }} />
+                  <Tooltip />
+                  <Bar dataKey="price" fill="#0E4D5C" radius={[6, 6, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </DSCardContent>
+        </DSCard>
+      )}
+
+      <DSCard className="overflow-hidden">
+        <DSCardHeader>
+          <h2 className="text-base font-bold text-[#0D2026]">Mandi Price Table ({prices.length})</h2>
+        </DSCardHeader>
+        {loading ? (
+          <TableSkeleton rows={6} cols={6} />
+        ) : prices.length === 0 ? (
+          <div className="p-6">
+            <EmptyState
+              icon={<ShoppingCart className="w-5 h-5" />}
+              title="No market records available"
+              description="Market prices appear here once regional mandi feeds are updated. Please check back shortly or contact support."
+            />
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="bg-[#EDF3F2] text-[#3B5259] text-xs uppercase tracking-wider">
+                <tr>
+                  <th className="px-4 py-3 font-semibold">Commodity</th>
+                  <th className="px-4 py-3 font-semibold">Mandi / Location</th>
+                  <th className="px-4 py-3 font-semibold">Modal Price</th>
+                  <th className="px-4 py-3 font-semibold">Source</th>
+                  <th className="px-4 py-3 font-semibold">Freshness</th>
+                  <th className="px-4 py-3 font-semibold">Reported</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#E3ECEB]">
+                {prices.map((row) => (
+                  <tr key={row.id} className="hover:bg-[#F7F9F7]">
+                    <td className="px-4 py-3">
+                      <p className="font-semibold text-[#0D2026]">{row.crop}</p>
+                      <p className="text-xs text-[#536B72]">{row.variety}</p>
+                    </td>
+                    <td className="px-4 py-3 text-xs">
+                      <p className="font-semibold text-[#0D2026]">{row.mandi}</p>
+                      <p className="text-[#536B72]">{row.district}, {row.state}</p>
+                    </td>
+                    <td className="px-4 py-3 font-bold text-[#0E4D5C] tabular-nums">
+                      ₹{row.price.toLocaleString('en-IN')}
+                      <span className="text-[10px] font-normal text-[#536B72] block">{row.unit || 'Rs/Quintal'}</span>
+                    </td>
+                    <td className="px-4 py-3 text-xs text-[#3B5259] uppercase">{row.source || '—'}</td>
+                    <td className="px-4 py-3"><DataStatusBadge status={row.dataStatus} /></td>
+                    <td className="px-4 py-3 text-xs text-[#536B72] tabular-nums whitespace-nowrap">
+                      {new Date(row.reportedDate || row.date).toLocaleDateString()}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </DSCard>
+    </div>
   );
 }

@@ -1,0 +1,86 @@
+# Render Blueprint for Satyam Agrotech Cloud Staging / Production API
+# Connects to managed PostgreSQL (e.g. Neon free tier) + S3/R2 object storage.
+# Note: Render Free tier web services spin down after 15 minutes of inactivity (~50-60s cold start).
+services:
+  - type: web
+    name: satyam-agrotech-api
+    runtime: node
+    plan: free
+    rootDir: ai-agro-backend
+    buildCommand: npm ci && npx prisma generate
+    # Safe production migration command (requires baseline migration prisma/migrations/0001_init)
+    # For an EXISTING populated DB, back up with pg_dump and run `prisma migrate resolve --applied 0001_init` ONCE first.
+    startCommand: npx prisma migrate deploy && node server.js
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: "5000"
+      - key: ALLOW_CAPACITOR_ORIGINS
+        value: "true"
+      - key: ENABLE_CRON
+        value: "false"
+      - key: AI_MOCK_MODE
+        value: "false"
+      # Zero-cost transactional email OTP (Brevo Free: 300/day, custom domain required for DMARC)
+      # Set EMAIL_PROVIDER=brevo + BREVO_API_KEY + EMAIL_FROM once your sender domain is verified.
+      # When 'unavailable', password login stays active without marking unverified emails verified.
+      - key: EMAIL_PROVIDER
+        value: unavailable
+      - key: EMAIL_FROM_NAME
+        value: Satyam Agrotech
+      - key: EMAIL_VERIFICATION_POLICY
+        value: optional_until_configured
+      - key: EMAIL_LOGIN_OTP_POLICY
+        value: optional
+      # Set SMS_PROVIDER=msg91 + MSG91_AUTH_KEY + MSG91_TEMPLATE_ID once TRAI DLT is approved.
+      # Disabled by default for ₹0 OTP budget (stub strictly disabled in production).
+      - key: SMS_PROVIDER
+        value: unavailable
+      - key: STORAGE_DRIVER
+        value: s3
+      - key: AWS_REGION
+        value: auto
+      - key: S3_FORCE_PATH_STYLE
+        value: "false"
+      # Set these secret/environment values in the Render Dashboard (NEVER commit real secrets!):
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: OTP_HMAC_SECRET
+        generateValue: true
+      - key: BREVO_API_KEY
+        sync: false
+      - key: EMAIL_FROM
+        sync: false
+      - key: FRONTEND_URL
+        sync: false
+      - key: ALLOWED_ORIGINS
+        sync: false
+      - key: OPENWEATHER_API_KEY
+        sync: false
+      - key: AGMARKNET_API_KEY
+        sync: false
+      - key: AI_BASE_URL
+        sync: false
+      - key: AI_API_KEY
+        sync: false
+      - key: AI_MODEL_PRIMARY
+        sync: false
+      - key: AI_MODEL_VISION
+        sync: false
+      - key: AI_MODEL_FALLBACK
+        sync: false
+      - key: AWS_S3_BUCKET
+        sync: false
+      - key: S3_ENDPOINT
+        sync: false
+      - key: AWS_ACCESS_KEY_ID
+        sync: false
+      - key: AWS_SECRET_ACCESS_KEY
+        sync: false
+      - key: AWS_S3_PUBLIC_BASE_URL
+        sync: false

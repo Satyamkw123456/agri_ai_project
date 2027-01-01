@@ -1,35 +1,206 @@
 /**
- * AI Service — Dual provider support (Gemini + OpenAI)
- * Primary: Google Gemini | Fallback: OpenAI GPT-4o
+ * 3-Model Free AI Router (OpenAI-compatible)
+ *
+ * Slot 1 (primary):  Nemotron / reasoning text & JSON (e.g. nvidia/llama-3.3-nemotron-super-49b-v1:free)
+ * Slot 2 (vision):   Multimodal vision + text fallback (e.g. qwen/qwen2.5-vl-72b-instruct:free)
+ * Slot 3 (fallback): Multilingual en/hi/mr + final fallback (e.g. google/gemma-3-27b-it:free)
+ *
+ * Also supports AI_MOCK_MODE=true for deterministic local/CI stub testing,
+ * and falls back gracefully to deterministic ML agronomic models if all LLMs fail.
  */
 
-const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
-const OPENAI_API_KEY = process.env.OPENAI_API_KEY;
-const ANTHROPIC_API_KEY = process.env.ANTHROPIC_API_KEY;
+const { getConfig } = require('../config/env');
+const {
+  computeFertilizerModel,
+  computePestRiskModel,
+  computeYieldModel,
+  getCropProfile,
+} = require('../ml/agroModels');
 
-// ============================================
-// STARTUP VALIDATION
-// ============================================
-if (GEMINI_API_KEY && GEMINI_API_KEY.startsWith('AQ.')) {
-  console.error('\\n❌ FATAL: Invalid GEMINI_API_KEY detected.');
-  console.error('Keys starting with "AQ." are a known Google AI Studio bug and will return 401 Unauthorized.');
-  console.error('Please generate a new working key (it should start with "AIza").\\n');
-  throw new Error('Invalid GEMINI_API_KEY format (starts with AQ.)');
+// Injectable fetch hook for unit/stub testing
+let customFetch = null;
+function setFetchForTests(fn) {
+  customFetch = fn;
 }
 
-if (!GEMINI_API_KEY && !OPENAI_API_KEY && !ANTHROPIC_API_KEY) {
-  console.warn('\\n⚠️ WARNING: No AI API keys are configured. AI features will fail.\\n');
+function getHttpFetch() {
+  return customFetch || fetch;
+}
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function extractJsonObject(text) {
+  const cleaned = String(text || '')
+    .replace(/```json\s*/gi, '')
+    .replace(/```\s*/g, '')
+    .trim();
+
+  try {
+    return JSON.parse(cleaned);
+  } catch {
+    const start = cleaned.indexOf('{');
+    const end = cleaned.lastIndexOf('}');
+    if (start !== -1 && end > start) {
+      return JSON.parse(cleaned.slice(start, end + 1));
+    }
+    throw new Error('AI response did not contain valid JSON');
+  }
+}
+
+function isProviderConfigured(slot) {
+  return Boolean(slot && slot.baseUrl && slot.apiKey && slot.model);
+}
+
+function getAiStatus() {
+  const { ai, aiMockMode } = getConfig();
+  return {
+    mockMode: aiMockMode,
+    primary: isProviderConfigured(ai.primary) ? `configured (${ai.primary.model})` : 'not configured',
+    vision: isProviderConfigured(ai.vision) ? `configured (${ai.vision.model})` : 'not configured',
+    fallback: isProviderConfigured(ai.fallback) ? `configured (${ai.fallback.model})` : 'not configured',
+  };
+}
+
+/**
+ * Call a single OpenAI-compatible chat/completions endpoint with timeout & retry.
+ */
+async function callOpenAiCompatible(slot, messages, { temperature = 0.25, maxTokens = 1400, jsonMode = false } = {}) {
+  const { ai } = getConfig();
+  const httpFetch = getHttpFetch();
+  const endpoint = `${slot.baseUrl}/chat/completions`;
+  const maxAttempts = Math.max(1, ai.maxRetries + 1);
+
+  let lastError = null;
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), ai.timeoutMs);
+    try {
+      const body = {
+        model: slot.model,
+        messages,
+        temperature,
+        max_tokens: maxTokens,
+      };
+      if (jsonMode) {
+        body.response_format = { type: 'json_object' };
+      }
+
+      const res = await httpFetch(endpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(slot.apiKey ? { Authorization: `Bearer ${slot.apiKey}` } : {}),
+          'HTTP-Referer': getConfig().allowedOrigins[0] || 'https://satyamagrotech.local',
+          'X-Title': 'Satyam Agro Tech',
+        },
+        body: JSON.stringify(body),
+        signal: controller.signal,
+      });
+
+      // Local OpenAI-compatible servers (Ollama/llama.cpp/vLLM) sometimes reject response_format
+      if (res.status === 400 && jsonMode) {
+        const retryBody = { ...body };
+        delete retryBody.response_format;
+        const retryRes = await httpFetch(endpoint, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(slot.apiKey ? { Authorization: `Bearer ${slot.apiKey}` } : {}),
+          },
+          body: JSON.stringify(retryBody),
+          signal: controller.signal,
+        });
+        if (retryRes.ok) {
+          const retryData = await retryRes.json();
+          const retryContent = retryData?.choices?.[0]?.message?.content;
+          if (retryContent && typeof retryContent === 'string') {
+            return { content: retryContent, model: slot.model, provider: slot.name };
+          }
+        }
+      }
+
+      if (res.status === 429 || res.status >= 500) {
+        const errBody = await res.text().catch(() => '');
+        throw new Error(`HTTP ${res.status} from ${slot.model}: ${errBody.slice(0, 200)}`);
+      }
+      if (!res.ok) {
+        const errBody = await res.text().catch(() => '');
+        const nonRetryErr = new Error(`HTTP ${res.status} from ${slot.model}: ${errBody.slice(0, 200)}`);
+        nonRetryErr.noRetry = true;
+        throw nonRetryErr;
+      }
+
+      const data = await res.json();
+      const content = data?.choices?.[0]?.message?.content;
+      if (!content || typeof content !== 'string') {
+        throw new Error(`Empty response from ${slot.model}`);
+      }
+      return { content, model: slot.model, provider: slot.name };
+    } catch (err) {
+      lastError = err;
+      if (err.noRetry || attempt === maxAttempts) break;
+      await sleep(250 * attempt + Math.floor(Math.random() * 150));
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  throw lastError || new Error(`Provider ${slot.name} failed`);
+}
+
+function getOrderedSlots({ requireVision = false } = {}) {
+  const { ai } = getConfig();
+  const candidates = requireVision
+    ? [ai.vision, ai.primary, ai.fallback].filter((s) => s.supportsVision)
+    : [ai.primary, ai.vision, ai.fallback];
+
+  // Filter out unconfigured slots while preserving priority order
+  const configured = candidates.filter(isProviderConfigured);
+  return configured;
+}
+
+/**
+ * Execute a completion across the 3-model fallback chain.
+ */
+async function routeCompletion(messages, options = {}) {
+  const { requireVision = false, temperature = 0.25, maxTokens = 1400, jsonMode = false } = options;
+  const slots = getOrderedSlots({ requireVision });
+
+  if (slots.length === 0) {
+    const err = new Error('No AI providers configured for this request.');
+    err.code = 'NO_AI_PROVIDERS';
+    throw err;
+  }
+
+  const errors = [];
+  for (const slot of slots) {
+    try {
+      const result = await callOpenAiCompatible(slot, messages, { temperature, maxTokens, jsonMode });
+      return result;
+    } catch (err) {
+      errors.push(`${slot.name}(${slot.model}): ${err.message}`);
+    }
+  }
+
+  const finalErr = new Error(`All configured AI models failed. ${errors.join(' | ')}`);
+  finalErr.code = 'ALL_AI_FAILED';
+  throw finalErr;
+}
+
+function languageLabel(code) {
+  if (code === 'hi') return 'Hindi';
+  if (code === 'mr') return 'Marathi';
+  return 'English';
 }
 
 // ============================================
-// DISEASE DETECTION
+// 1. DISEASE DETECTION (Vision Model Priority)
 // ============================================
-
-const getDiseaseSystemPrompt = (cropType, stage1Hint) => `You are an expert agricultural pathologist AI. When shown an image of a crop leaf or plant, analyze it and respond ONLY with a valid JSON object. Do not include markdown formatting or code blocks.
-
-The farmer has indicated the crop is: ${cropType}. Use this information to accurately identify diseases specific to this crop.
-${stage1Hint ? `\nAn on-device pre-classifier flagged this image with: ${stage1Hint}. Use this as a hint, but verify independently from the image — do not blindly trust it.` : ''}
-
+const getDiseaseSystemPrompt = (cropType, stage1Hint) =>
+  `You are an expert agricultural pathologist AI. Analyze the crop leaf or plant image and respond ONLY with a valid JSON object (no markdown fences).
+Farmer's indicated crop: ${cropType}.${stage1Hint ? `\nOn-device MobileNet hint: ${stage1Hint}. Verify independently from the image.` : ''}
 Required JSON structure:
 {
   "detected": true/false,
@@ -37,642 +208,432 @@ Required JSON structure:
   "confidence": 0-100,
   "severity": "None|Mild|Moderate|Severe|Critical",
   "cropType": "Identified crop type",
-  "description": "Brief description of the disease",
+  "description": "Brief description",
   "treatment": {
     "chemical": "Recommended chemical treatment with dosage",
-    "organic": "Organic/biological treatment alternative",
+    "organic": "Organic/biological alternative",
     "preventive": "Preventive measures"
   },
-  "costEstimate": "Approximate treatment cost in INR per acre",
+  "costEstimate": "Approximate cost in INR per acre",
   "urgency": "Low|Medium|High|Critical"
-}
+}`;
 
-If the image is not a crop/plant, respond with:
-{"detected": false, "disease": "Not a crop image", "confidence": 0, "severity": "None", "cropType": "Unknown", "description": "Please upload a clear image of a crop leaf or plant.", "treatment": {"chemical": "N/A", "organic": "N/A", "preventive": "N/A"}, "costEstimate": "N/A", "urgency": "Low"}`;
-
-/**
- * Detect disease using Gemini Vision
- */
-async function detectWithGemini(imageBuffer, mimeType, cropType, stage1Hint) {
-  const { GoogleGenerativeAI } = require('@google/generative-ai');
-  const genAI = new GoogleGenerativeAI(GEMINI_API_KEY);
-  const model = genAI.getGenerativeModel({ model: 'gemini-2.0-flash' });
-
-  const imagePart = {
-    inlineData: {
-      data: imageBuffer.toString('base64'),
-      mimeType: mimeType || 'image/jpeg',
-    },
-  };
-
-  const request = {
-    contents: [
-      { role: 'user', parts: [{ text: getDiseaseSystemPrompt(cropType, stage1Hint) }, imagePart] }
-    ],
-    generationConfig: {
-      temperature: 0.2,
-      maxOutputTokens: 1024
-    }
-  };
-
-  const result = await model.generateContent(request);
-  const text = result.response.text();
-
-  // Clean markdown code blocks if present
-  const cleaned = text.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
-  return JSON.parse(cleaned);
-}
-
-/**
- * Detect disease using OpenAI GPT-4o Vision
- */
-async function detectWithOpenAI(imageBuffer, mimeType, cropType, stage1Hint) {
-  const OpenAI = require('openai');
-  const openai = new OpenAI({ apiKey: OPENAI_API_KEY });
-
-  const base64Image = imageBuffer.toString('base64');
-  const dataUrl = `data:${mimeType || 'image/jpeg'};base64,${base64Image}`;
-
-  const response = await openai.chat.completions.create({
-    model: 'gpt-4o',
-    messages: [
-      { role: 'system', content: getDiseaseSystemPrompt(cropType, stage1Hint) },
-      {
-        role: 'user',
-        content: [
-          { type: 'text', text: 'Analyze this crop image for diseases.' },
-          { type: 'image_url', image_url: { url: dataUrl } },
-        ],
-      },
-    ],
-    max_tokens: 1000,
-  });
-
-  const text = response.choices[0].message.content;
-  const cleaned = text.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
-  return JSON.parse(cleaned);
-}
-
-/**
- * Detect disease using Anthropic Claude 3.5 Sonnet
- */
-async function detectWithClaude(imageBuffer, mimeType, cropType, stage1Hint) {
-  const Anthropic = require('@anthropic-ai/sdk');
-  const anthropic = new Anthropic({ apiKey: ANTHROPIC_API_KEY });
-
-  const base64Image = imageBuffer.toString('base64');
-  // Claude expects 'image/jpeg', 'image/png', 'image/gif', or 'image/webp'
-  const mediaType = mimeType || 'image/jpeg';
-
-  const response = await anthropic.messages.create({
-    model: 'claude-3-5-sonnet-20241022',
-    max_tokens: 1000,
-    system: getDiseaseSystemPrompt(cropType, stage1Hint),
-    messages: [
-      {
-        role: 'user',
-        content: [
-          {
-            type: 'image',
-            source: {
-              type: 'base64',
-              media_type: mediaType,
-              data: base64Image,
-            },
-          },
-          {
-            type: 'text',
-            text: 'Analyze this crop image for diseases.',
-          },
-        ],
-      },
-    ],
-  });
-
-  const text = response.content[0].text;
-  const cleaned = text.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
-  return JSON.parse(cleaned);
-}
-
-/**
- * Detect disease with fallback (Claude → Gemini → OpenAI)
- */
 async function detectDisease(imageBuffer, mimeType, cropType = 'Unknown', stage1Hint = null) {
-  // Try Claude first
-  if (ANTHROPIC_API_KEY) {
-    try {
-      console.log('🔬 Attempting disease detection with Claude...');
-      const result = await detectWithClaude(imageBuffer, mimeType, cropType, stage1Hint);
-      result._provider = 'claude';
-      return result;
-    } catch (err) {
-      console.warn('⚠️ Claude failed, trying Gemini fallback:', err.message);
-    }
-  }
-
-  // Fallback to Gemini
-  if (GEMINI_API_KEY) {
-    try {
-      console.log('🔬 Attempting disease detection with Gemini...');
-      const result = await detectWithGemini(imageBuffer, mimeType, cropType, stage1Hint);
-      result._provider = 'gemini';
-      return result;
-    } catch (err) {
-      console.warn('⚠️ Gemini failed, trying OpenAI fallback:', err.message);
-    }
-  }
-
-  // Fallback to OpenAI
-  if (OPENAI_API_KEY) {
-    try {
-      console.log('🔬 Attempting disease detection with OpenAI...');
-      const result = await detectWithOpenAI(imageBuffer, mimeType, cropType, stage1Hint);
-      result._provider = 'openai';
-      return result;
-    } catch (err) {
-      console.error('❌ OpenAI also failed:', err.message);
-      throw new Error('All AI providers failed. Please try again.');
-    }
-  }
-
-  throw new Error('No AI API keys configured. Set ANTHROPIC_API_KEY, GEMINI_API_KEY or OPENAI_API_KEY in .env');
-}
-
-// ============================================
-// CHAT (Crop Doctor)
-// ============================================
-
-const CHAT_SYSTEM_PROMPT = `You are "Crop AI", an expert agricultural assistant for Indian farmers. You specialize in:
-- Crop disease identification and treatment
-- Fertilizer recommendations based on soil and crop type
-- Pest management and IPM strategies
-- Irrigation scheduling
-- Weather-based farming advice
-- Government schemes for farmers (PM-KISAN, KCC, Crop Insurance)
-- Crop planning and rotation
-- Market price guidance
-
-Rules:
-1. Always respond in the language the farmer writes in (English, Hindi, or Marathi)
-2. Give practical, actionable advice with specific product names and dosages
-3. Include approximate costs in INR when relevant
-4. Be concise but thorough
-5. If unsure, recommend consulting a local Krishi Vigyan Kendra (KVK)
-6. When discussing chemicals, always mention safety precautions
-7. Consider the farmer's location and season when giving advice`;
-
-/**
- * Chat with Gemini
- */
-async function chatWithGemini(messages, userLanguage) {
-  const { GoogleGenerativeAI } = require('@google/generative-ai');
-  const genAI = new GoogleGenerativeAI(GEMINI_API_KEY);
-  const model = genAI.getGenerativeModel({ model: 'gemini-2.0-flash' });
-
-  const systemInstruction = CHAT_SYSTEM_PROMPT +
-    `\n\nPreferred language: ${userLanguage === 'hi' ? 'Hindi' : userLanguage === 'mr' ? 'Marathi' : 'English'}`;
-
-  // Convert message history for Gemini format
-  const history = messages.slice(0, -1).map(m => ({
-    role: m.role === 'assistant' ? 'model' : 'user',
-    parts: [{ text: m.content }],
-  }));
-
-  const chat = model.startChat({ history, systemInstruction });
-  const lastMessage = messages[messages.length - 1];
-
-  let parts = [];
-  if (lastMessage.imageBuffer) {
-    parts.push({
-      inlineData: {
-        data: lastMessage.imageBuffer.toString('base64'),
-        mimeType: lastMessage.mimeType || 'image/jpeg',
+  if (getConfig().aiMockMode) {
+    return {
+      detected: true,
+      disease: stage1Hint ? `Suspected ${stage1Hint}` : 'Early Blight (Stub Analysis)',
+      confidence: 86,
+      severity: 'Moderate',
+      cropType,
+      description: 'Deterministic mock diagnosis generated in AI_MOCK_MODE.',
+      treatment: {
+        chemical: 'Mancozeb 75% WP @ 2.5 g/L water',
+        organic: 'Neem oil 1500 ppm @ 3 ml/L + Trichoderma foliar spray',
+        preventive: 'Avoid overhead watering and remove infected lower leaves.',
       },
-    });
+      costEstimate: '₹450 - ₹700 per acre',
+      urgency: 'Medium',
+      _provider: 'mock-stub',
+    };
   }
-  parts.push({ text: lastMessage.content || 'What can you tell me about this image?' });
 
-  const result = await chat.sendMessage(parts);
-  return result.response.text();
+  const base64 = imageBuffer.toString('base64');
+  const dataUrl = `data:${mimeType || 'image/jpeg'};base64,${base64}`;
+  const messages = [
+    { role: 'system', content: getDiseaseSystemPrompt(cropType, stage1Hint) },
+    {
+      role: 'user',
+      content: [
+        { type: 'text', text: 'Analyze this crop image for diseases and respond with JSON only.' },
+        { type: 'image_url', image_url: { url: dataUrl } },
+      ],
+    },
+  ];
+
+  const completion = await routeCompletion(messages, {
+    requireVision: true,
+    temperature: 0.2,
+    maxTokens: 1024,
+    jsonMode: true,
+  });
+
+  const parsed = extractJsonObject(completion.content);
+  return {
+    ...parsed,
+    _provider: `${completion.provider}:${completion.model}`,
+  };
 }
 
-/**
- * Chat with OpenAI
- */
-async function chatWithOpenAI(messages, userLanguage) {
-  const OpenAI = require('openai');
-  const openai = new OpenAI({ apiKey: OPENAI_API_KEY });
+// ============================================
+// 2. AGENT-ENRICHED CHAT (Crop Doctor)
+// ============================================
+const CHAT_SYSTEM_PROMPT = `You are "Kisan AI", a practical agricultural advisor for Indian farmers.
+You may receive live TOOL CONTEXT (farmer profile, farm plots, active crop cycle, latest soil test, recent fertilizer & irrigation logs, live weather, spray window, mandi market prices). Use that real data directly instead of guessing.
+Language rules (CRITICAL):
+1. Default to the user's selected application language (English, Hindi in Devanagari, or Marathi in Devanagari).
+2. If the user explicitly asks to answer in another language (for example, a Marathi message requesting English, or Hindi asking for Marathi), ALWAYS obey the requested language.
+3. Understand mixed-language queries (Hinglish / Marathi-English) naturally and reply in the selected/requested language.
+4. Preserve crop names, measurements, numeric dates, units (kg/ha, acres, guntha, °C, ₹/quintal), and chemical safety warnings accurately.
+Response rules:
+5. Give practical, mobile-friendly, well-structured guidance.
+6. Communicate uncertainty clearly; NEVER invent diagnoses or unverified chemical doses.
+7. Include safety precautions when discussing pesticides/fertilizers and recommend a local Krishi Vigyan Kendra (KVK) for confirmation.`;
 
-  const systemMessage = CHAT_SYSTEM_PROMPT +
-    `\n\nPreferred language: ${userLanguage === 'hi' ? 'Hindi' : userLanguage === 'mr' ? 'Marathi' : 'English'}`;
+function resolveEffectiveChatLanguage(messages, defaultLanguage = 'en') {
+  const lastUser = [...(messages || [])].reverse().find((m) => m.role === 'user');
+  const txt = String(lastUser?.content || '').toLowerCase();
+  if (/\b(in english|answer in english|english madhe|इंग्रजीत|अंग्रेजी में|अंग्रेज़ी में)\b/i.test(txt)) return 'en';
+  if (/\b(in marathi|marathi madhe|मराठीत|मराठी मध्ये|मराठी में)\b/i.test(txt)) return 'mr';
+  if (/\b(in hindi|hindi mein|हिंदी में|हिन्दी में|हिंदीत)\b/i.test(txt)) return 'hi';
+  return ['en', 'hi', 'mr'].includes(String(defaultLanguage).slice(0, 2)) ? String(defaultLanguage).slice(0, 2) : 'en';
+}
 
-  const formattedMessages = [
-    { role: 'system', content: systemMessage },
-    ...messages.map(m => {
+async function chat(messages, userLanguage = 'en', toolContext = null) {
+  const lastMsg = messages[messages.length - 1];
+  const hasImage = Boolean(lastMsg && lastMsg.imageBuffer);
+  const effectiveLang = resolveEffectiveChatLanguage(messages, userLanguage);
+
+  if (getConfig().aiMockMode) {
+    const snippet = (lastMsg?.content || 'image query').slice(0, 80);
+    return {
+      response: `[AI_MOCK_MODE | ${languageLabel(effectiveLang)}] Received: "${snippet}".${toolContext ? ' Live tool context was applied.' : ''} Consult recommended dosage and spray early morning when wind < 15 km/h.`,
+      provider: 'mock-stub',
+      effectiveLanguage: effectiveLang,
+    };
+  }
+
+  let systemContent = `${CHAT_SYSTEM_PROMPT}\n\nRequired response language: ${languageLabel(effectiveLang)} (${effectiveLang}).`;
+  if (toolContext) {
+    systemContent += `\n\n--- LIVE TOOL CONTEXT ---\n${toolContext}\n--- END TOOL CONTEXT ---`;
+  }
+
+  const formatted = [
+    { role: 'system', content: systemContent },
+    ...messages.map((m) => {
       if (m.imageBuffer) {
-        const base64 = m.imageBuffer.toString('base64');
+        const b64 = m.imageBuffer.toString('base64');
         return {
           role: m.role,
           content: [
-            { type: 'text', text: m.content || 'What can you tell me about this image?' },
-            { type: 'image_url', image_url: { url: `data:${m.mimeType || 'image/jpeg'};base64,${base64}` } },
+            { type: 'text', text: m.content || 'What can you tell me about this crop image?' },
+            { type: 'image_url', image_url: { url: `data:${m.mimeType || 'image/jpeg'};base64,${b64}` } },
           ],
         };
       }
-      return { role: m.role, content: m.content };
+      return { role: m.role, content: m.content || '' };
     }),
   ];
 
-  const response = await openai.chat.completions.create({
-    model: 'gpt-4o',
-    messages: formattedMessages,
-    max_tokens: 2000,
+  const completion = await routeCompletion(formatted, {
+    requireVision: hasImage,
+    temperature: 0.35,
+    maxTokens: 1500,
   });
 
-  return response.choices[0].message.content;
-}
-
-/**
- * Chat with fallback (Gemini → OpenAI)
- */
-async function chat(messages, userLanguage = 'en') {
-  if (GEMINI_API_KEY) {
-    try {
-      return { response: await chatWithGemini(messages, userLanguage), provider: 'gemini' };
-    } catch (err) {
-      console.warn('⚠️ Gemini chat failed, trying OpenAI:', err.message);
-    }
-  }
-
-  if (OPENAI_API_KEY) {
-    try {
-      return { response: await chatWithOpenAI(messages, userLanguage), provider: 'openai' };
-    } catch (err) {
-      console.error('❌ OpenAI chat also failed:', err.message);
-      throw new Error('Both AI providers failed.');
-    }
-  }
-
-  throw new Error('No AI API keys configured.');
+  return {
+    response: completion.content,
+    provider: `${completion.provider}:${completion.model}`,
+    effectiveLanguage: effectiveLang,
+  };
 }
 
 // ============================================
-// FERTILIZER RECOMMENDATION
+// 3. FERTILIZER RECOMMENDATION (ML + LLM)
 // ============================================
+async function getFertilizerRecommendation(soilData, crop, growthStage = 'Pre-sowing', language = 'en') {
+  const ml = computeFertilizerModel(soilData, crop, growthStage);
 
-async function getFertilizerRecommendation(soilData, crop, growthStage, language = 'en') {
-  const prompt = `As an expert agronomist, recommend fertilizer based on these inputs. Respond ONLY with valid JSON, no markdown.
-
-Soil Data:
-- Nitrogen (N): ${soilData.nitrogen} kg/ha
-- Phosphorus (P): ${soilData.phosphorus} kg/ha
-- Potassium (K): ${soilData.potassium} kg/ha
-- pH: ${soilData.ph}
-- Soil Type: ${soilData.soilType}
-
-Crop: ${crop}
-Growth Stage: ${growthStage}
-Language: ${language === 'hi' ? 'Hindi' : language === 'mr' ? 'Marathi' : 'English'}
-
-Required JSON format:
-{
-  "fertilizer": "Primary fertilizer name",
-  "quantity": "Amount per acre",
-  "cost": "Approximate cost in INR",
-  "applicationMethod": "How to apply",
-  "timing": "When to apply",
-  "alternatives": [{"name": "...", "quantity": "...", "cost": "..."}],
-  "warnings": "Safety warnings if any"
-}`;
-
-  if (GEMINI_API_KEY) {
-    try {
-      const { GoogleGenAI, Type } = require('@google/genai');
-      const ai = new GoogleGenAI({ apiKey: GEMINI_API_KEY });
-      
-      const responseSchema = {
-        type: Type.OBJECT,
-        properties: {
-          fertilizer: { type: Type.STRING },
-          quantity: { type: Type.STRING },
-          cost: { type: Type.STRING },
-          applicationMethod: { type: Type.STRING },
-          timing: { type: Type.STRING },
-          alternatives: {
-            type: Type.ARRAY,
-            items: {
-              type: Type.OBJECT,
-              properties: {
-                name: { type: Type.STRING },
-                quantity: { type: Type.STRING },
-                cost: { type: Type.STRING }
-              }
-            }
-          },
-          warnings: { type: Type.STRING }
-        }
-      };
-
-      const response = await ai.models.generateContent({
-        model: 'gemini-2.5-flash',
-        contents: prompt,
-        config: {
-          responseMimeType: 'application/json',
-          responseSchema: responseSchema,
-          temperature: 0.3,
-          topK: 40
-        }
-      });
-      return JSON.parse(response.text);
-    } catch (err) {
-      console.warn('Gemini fertilizer failed:', err.message);
-    }
+  if (getConfig().aiMockMode) {
+    return {
+      ...ml.fallbackRecommendation,
+      mlAnalysis: {
+        modelVersion: ml.modelVersion,
+        deficiencyScore: ml.deficiencyScore,
+        deficitsKgHa: ml.deficitsKgHa,
+        dosagePerAcreKg: ml.dosagePerAcreKg,
+        phAnalysis: ml.phAnalysis,
+      },
+      _provider: 'ml-engine+mock',
+    };
   }
 
-  if (OPENAI_API_KEY) {
-    const OpenAI = require('openai');
-    const openai = new OpenAI({ apiKey: OPENAI_API_KEY });
-    const response = await openai.chat.completions.create({
-      model: 'gpt-4o',
-      messages: [{ role: 'user', content: prompt }],
-      max_tokens: 1000,
+  const prompt = `As an expert agronomist, refine this ML fertilizer calculation into practical advice. Respond ONLY with valid JSON.
+Soil: N=${soilData.nitrogen}, P=${soilData.phosphorus}, K=${soilData.potassium} kg/ha, pH=${soilData.ph}, Type=${soilData.soilType}.
+Crop: ${crop}, Stage: ${growthStage}, Language: ${languageLabel(language)}.
+Baseline ML Dosage (per acre): Urea=${ml.dosagePerAcreKg.urea}kg, DAP=${ml.dosagePerAcreKg.dap}kg, MOP=${ml.dosagePerAcreKg.mop}kg, DeficiencyScore=${ml.deficiencyScore}/100, pHStatus=${ml.phAnalysis.status}.
+JSON format: {"fertilizer":"...","quantity":"...","cost":"₹...","applicationMethod":"...","timing":"...","alternatives":[{"name":"...","quantity":"...","cost":"..."}],"warnings":"..."}`;
+
+  try {
+    const completion = await routeCompletion([{ role: 'user', content: prompt }], {
+      temperature: 0.2,
+      maxTokens: 1000,
+      jsonMode: true,
     });
-    const text = response.choices[0].message.content.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
-    return JSON.parse(text);
+    const parsed = extractJsonObject(completion.content);
+    return {
+      ...parsed,
+      mlAnalysis: {
+        modelVersion: ml.modelVersion,
+        deficiencyScore: ml.deficiencyScore,
+        deficitsKgHa: ml.deficitsKgHa,
+        dosagePerAcreKg: ml.dosagePerAcreKg,
+        phAnalysis: ml.phAnalysis,
+      },
+      _provider: `${completion.provider}:${completion.model}`,
+    };
+  } catch {
+    return {
+      ...ml.fallbackRecommendation,
+      mlAnalysis: {
+        modelVersion: ml.modelVersion,
+        deficiencyScore: ml.deficiencyScore,
+        deficitsKgHa: ml.deficitsKgHa,
+        dosagePerAcreKg: ml.dosagePerAcreKg,
+        phAnalysis: ml.phAnalysis,
+      },
+      _provider: 'ml-fallback:npk-agronomy-v1',
+    };
   }
-
-  throw new Error('No AI API keys configured.');
 }
 
 // ============================================
-// PEST RISK PREDICTION
+// 4. PEST RISK PREDICTION (Epidemiological ML + LLM)
 // ============================================
+async function getPestRiskPrediction(weatherData, crop, growthStage = 'Vegetative', language = 'en') {
+  const ml = computePestRiskModel(weatherData, crop, growthStage);
 
-async function getPestRiskPrediction(weatherData, crop, growthStage, language = 'en') {
-  const prompt = `As an expert entomologist, predict pest risks based on these inputs. Respond ONLY with valid JSON, no markdown.
-
-Weather Data:
-- Temperature: ${weatherData.temperature} °C
-- Humidity: ${weatherData.humidity}%
-- Rainfall: ${weatherData.rainfall} mm
-
-Crop: ${crop}
-Growth Stage: ${growthStage}
-Language: ${language === 'hi' ? 'Hindi' : language === 'mr' ? 'Marathi' : 'English'}
-
-Required JSON format:
-{
-  "pestName": "Most likely pest name",
-  "riskLevel": "Low|Medium|High",
-  "timeframe": "When the outbreak is likely to happen",
-  "reasoning": "Why this pest is a risk based on the weather conditions",
-  "preventiveMeasures": ["measure 1", "measure 2"],
-  "treatmentProducts": ["product 1", "product 2"]
-}`;
-
-  if (GEMINI_API_KEY) {
-    try {
-      const { GoogleGenerativeAI } = require('@google/generative-ai');
-      const genAI = new GoogleGenerativeAI(GEMINI_API_KEY);
-      const model = genAI.getGenerativeModel({ model: 'gemini-2.0-flash' });
-      const result = await model.generateContent({
-        contents: [{ role: 'user', parts: [{ text: prompt }] }],
-        generationConfig: {
-          responseMimeType: 'application/json',
-          temperature: 0.3,
-          topK: 40,
-          maxOutputTokens: 2048
-        }
-      });
-      const text = result.response.text().replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
-      return JSON.parse(text);
-    } catch (err) {
-      console.warn('Gemini pest risk failed:', err.message);
-    }
+  if (getConfig().aiMockMode) {
+    return {
+      ...ml.fallbackPrediction,
+      mlAnalysis: {
+        modelVersion: ml.modelVersion,
+        riskScore: ml.riskScore,
+        componentScores: ml.componentScores,
+      },
+      _provider: 'ml-engine+mock',
+    };
   }
 
-  if (OPENAI_API_KEY) {
-    const OpenAI = require('openai');
-    const openai = new OpenAI({ apiKey: OPENAI_API_KEY });
-    const response = await openai.chat.completions.create({
-      model: 'gpt-4o',
-      messages: [{ role: 'user', content: prompt }],
-      max_tokens: 1000,
+  const prompt = `As an expert entomologist, refine this epidemiological pest risk score. Respond ONLY with valid JSON.
+Weather: Temp=${weatherData.temperature}°C, Humidity=${weatherData.humidity}%, Rainfall=${weatherData.rainfall}mm.
+Crop: ${crop}, Stage: ${growthStage}, Language: ${languageLabel(language)}.
+Baseline ML Scores: Risk=${ml.riskScore}/100 (${ml.riskLevel}), Fungal=${ml.componentScores.fungal}, Sucking=${ml.componentScores.suckingPests}, Borers=${ml.componentScores.borers}.
+JSON format: {"pestName":"...","riskLevel":"Low|Medium|High","timeframe":"...","reasoning":"...","preventiveMeasures":["..."],"treatmentProducts":["..."]}`;
+
+  try {
+    const completion = await routeCompletion([{ role: 'user', content: prompt }], {
+      temperature: 0.25,
+      maxTokens: 1000,
+      jsonMode: true,
     });
-    const text = response.choices[0].message.content.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
-    return JSON.parse(text);
+    const parsed = extractJsonObject(completion.content);
+    return {
+      ...parsed,
+      mlAnalysis: {
+        modelVersion: ml.modelVersion,
+        riskScore: ml.riskScore,
+        componentScores: ml.componentScores,
+      },
+      _provider: `${completion.provider}:${completion.model}`,
+    };
+  } catch {
+    return {
+      ...ml.fallbackPrediction,
+      mlAnalysis: {
+        modelVersion: ml.modelVersion,
+        riskScore: ml.riskScore,
+        componentScores: ml.componentScores,
+      },
+      _provider: 'ml-fallback:pest-epi-v1',
+    };
   }
-
-  throw new Error('No AI API keys configured.');
 }
 
 // ============================================
-// CROP CALENDAR GENERATION
+// 5. CROP CALENDAR GENERATION
 // ============================================
+function buildFallbackCalendar(crop, sowingDate, region) {
+  const profile = getCropProfile(crop);
+  const start = new Date(sowingDate);
+  const isValidDate = !Number.isNaN(start.getTime());
+  const harvest = isValidDate ? new Date(start.getTime() + profile.durationDays * 86400000) : null;
+  const harvestWindow = harvest
+    ? `${harvest.toISOString().split('T')[0]} (±7 days)`
+    : `~${profile.durationDays} days after sowing`;
+
+  return {
+    cropName: crop,
+    estimatedDuration: `${profile.durationDays} days`,
+    harvestDateWindow: harvestWindow,
+    phases: [
+      {
+        phaseName: 'Land Preparation & Sowing',
+        timeframe: 'Day 1 - Day 12',
+        description: `Prepare fine tilth soil for ${crop} in ${region} and sow certified treated seeds.`,
+        keyTasks: ['Deep ploughing and basal FYM/DAP', 'Seed treatment with Trichoderma', 'Light germination irrigation'],
+      },
+      {
+        phaseName: 'Vegetative Growth',
+        timeframe: 'Day 13 - Day 45',
+        description: 'Focus on root development, weed control, and nitrogen top dressing.',
+        keyTasks: ['First weeding at Day 20', 'Nitrogen split application', 'Monitor for sucking pests'],
+      },
+      {
+        phaseName: 'Flowering & Fruiting',
+        timeframe: `Day 46 - Day ${Math.round(profile.durationDays * 0.78)}`,
+        description: 'Critical moisture and potassium stage — avoid water stress.',
+        keyTasks: ['Ensure steady irrigation', 'Micronutrient/potassium foliar spray', 'Pest & blight scouting'],
+      },
+      {
+        phaseName: 'Maturity & Harvest',
+        timeframe: `Day ${Math.round(profile.durationDays * 0.78) + 1} - Day ${profile.durationDays}`,
+        description: 'Withhold irrigation before harvest and check local Mandi prices.',
+        keyTasks: ['Stop irrigation 7-10 days prior', 'Harvest at physiological maturity', 'Dry and grade produce'],
+      },
+    ],
+    _provider: 'ml-fallback:calendar-v1',
+  };
+}
 
 async function getCropCalendar(crop, sowingDate, region, language = 'en') {
-  const prompt = `As an expert agronomist, generate a day-by-day crop calendar based on these inputs. Respond ONLY with valid JSON, no markdown.
-
-Crop: ${crop}
-Sowing Date: ${sowingDate}
-Region: ${region}
-Language: ${language === 'hi' ? 'Hindi' : language === 'mr' ? 'Marathi' : 'English'}
-
-Required JSON format:
-{
-  "cropName": "Name of the crop",
-  "estimatedDuration": "Total duration e.g. 120 days",
-  "harvestDateWindow": "e.g. Mid-October to Late-October",
-  "phases": [
-    {
-      "phaseName": "e.g. Sowing & Germination",
-      "timeframe": "e.g. Day 1 - Day 10",
-      "description": "Brief description of the phase",
-      "keyTasks": ["task 1", "task 2"]
-    }
-  ]
-}
-Ensure you have 4-6 distinct phases covering the entire lifecycle.`;
-
-  if (GEMINI_API_KEY) {
-    try {
-      const { GoogleGenAI, Type } = require('@google/genai');
-      const ai = new GoogleGenAI({ apiKey: GEMINI_API_KEY });
-      
-      const responseSchema = {
-        type: Type.OBJECT,
-        properties: {
-          cropName: { type: Type.STRING },
-          estimatedDuration: { type: Type.STRING },
-          harvestDateWindow: { type: Type.STRING },
-          phases: {
-            type: Type.ARRAY,
-            items: {
-              type: Type.OBJECT,
-              properties: {
-                phaseName: { type: Type.STRING },
-                timeframe: { type: Type.STRING },
-                description: { type: Type.STRING },
-                keyTasks: { type: Type.ARRAY, items: { type: Type.STRING } }
-              }
-            }
-          }
-        }
-      };
-
-      const response = await ai.models.generateContent({
-        model: 'gemini-2.5-flash',
-        contents: prompt,
-        config: {
-          responseMimeType: 'application/json',
-          responseSchema: responseSchema,
-          temperature: 0.3,
-          topK: 40
-        }
-      });
-      return JSON.parse(response.text);
-    } catch (err) {
-      console.warn('Gemini crop calendar failed:', err.message);
-    }
+  if (getConfig().aiMockMode) {
+    return buildFallbackCalendar(crop, sowingDate, region);
   }
 
-  if (OPENAI_API_KEY) {
-    const OpenAI = require('openai');
-    const openai = new OpenAI({ apiKey: OPENAI_API_KEY });
-    const response = await openai.chat.completions.create({
-      model: 'gpt-4o',
-      messages: [{ role: 'user', content: prompt }],
-      max_tokens: 1500,
+  const prompt = `As an expert agronomist, generate a crop lifecycle calendar. Respond ONLY with valid JSON.
+Crop: ${crop}, Sowing Date: ${sowingDate}, Region: ${region}, Language: ${languageLabel(language)}.
+JSON format: {"cropName":"...","estimatedDuration":"...","harvestDateWindow":"...","phases":[{"phaseName":"...","timeframe":"...","description":"...","keyTasks":["..."]}]}`;
+
+  try {
+    const completion = await routeCompletion([{ role: 'user', content: prompt }], {
+      temperature: 0.3,
+      maxTokens: 1500,
+      jsonMode: true,
     });
-    const text = response.choices[0].message.content.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
-    return JSON.parse(text);
+    const parsed = extractJsonObject(completion.content);
+    return { ...parsed, _provider: `${completion.provider}:${completion.model}` };
+  } catch {
+    return buildFallbackCalendar(crop, sowingDate, region);
   }
-
-  throw new Error('No AI API keys configured.');
 }
 
 // ============================================
-// YIELD & PROFIT ESTIMATOR
+// 6. YIELD & PROFIT ESTIMATOR (Statistical ML + LLM)
 // ============================================
-
 async function getYieldEstimate(data, language = 'en') {
-  const prompt = `As an agricultural economics AI, estimate yield and profit based on these inputs. Respond ONLY with valid JSON, no markdown.
+  const ml = computeYieldModel(data);
 
-Crop: ${data.crop}
-Farm Size: ${data.farmSize} acres
-Expected Market Price: ₹${data.expectedPrice} per quintal
-Investment/Cost: ₹${data.investmentCost}
-Region: ${data.region}
-Language: ${language === 'hi' ? 'Hindi' : language === 'mr' ? 'Marathi' : 'English'}
-
-Required JSON format:
-{
-  "estimatedYield": "e.g. 20-25 Quintals",
-  "grossIncome": "e.g. ₹50,000",
-  "netProfit": "e.g. ₹30,000",
-  "roi": "e.g. 150%",
-  "riskFactors": ["Risk 1", "Risk 2"],
-  "tipsToImprove": ["Tip 1", "Tip 2"]
-}`;
-
-  if (GEMINI_API_KEY) {
-    try {
-      const { GoogleGenerativeAI } = require('@google/generative-ai');
-      const genAI = new GoogleGenerativeAI(GEMINI_API_KEY);
-      const model = genAI.getGenerativeModel({ model: 'gemini-2.0-flash' });
-      const result = await model.generateContent({
-        contents: [{ role: 'user', parts: [{ text: prompt }] }],
-        generationConfig: {
-          responseMimeType: 'application/json',
-          temperature: 0.3,
-          topK: 40,
-          maxOutputTokens: 2048
-        }
-      });
-      const text = result.response.text().replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
-      return JSON.parse(text);
-    } catch (err) {
-      console.warn('Gemini yield estimate failed:', err.message);
-    }
+  if (getConfig().aiMockMode) {
+    return {
+      ...ml.fallbackEstimate,
+      mlAnalysis: {
+        modelVersion: ml.modelVersion,
+        yieldRangeQuintals: ml.yieldRangeQuintals,
+        grossIncomeInr: ml.grossIncomeInr,
+        investmentCostInr: ml.investmentCostInr,
+        netProfitInr: ml.netProfitInr,
+        roiPercent: ml.roiPercent,
+        breakEvenPricePerQuintal: ml.breakEvenPricePerQuintal,
+      },
+      _provider: 'ml-engine+mock',
+    };
   }
 
-  if (OPENAI_API_KEY) {
-    const OpenAI = require('openai');
-    const openai = new OpenAI({ apiKey: OPENAI_API_KEY });
-    const response = await openai.chat.completions.create({
-      model: 'gpt-4o',
-      messages: [{ role: 'user', content: prompt }],
-      max_tokens: 1000,
+  const prompt = `As an agricultural economist, validate and contextualize this statistical yield estimate. Respond ONLY with valid JSON.
+Crop: ${data.crop}, Farm: ${data.farmSize} acres, Price: ₹${data.expectedPrice}/q, Cost: ₹${ml.investmentCostInr}, Region: ${data.region || 'India'}, Language: ${languageLabel(language)}.
+Baseline Model: Yield=${ml.yieldRangeQuintals.low}-${ml.yieldRangeQuintals.high} q, Gross=₹${ml.grossIncomeInr}, Net=₹${ml.netProfitInr}, ROI=${ml.roiPercent}%, BreakEven=₹${ml.breakEvenPricePerQuintal}/q.
+JSON format: {"estimatedYield":"...","grossIncome":"₹...","netProfit":"₹...","roi":"...%","riskFactors":["..."],"tipsToImprove":["..."]}`;
+
+  try {
+    const completion = await routeCompletion([{ role: 'user', content: prompt }], {
+      temperature: 0.25,
+      maxTokens: 1000,
+      jsonMode: true,
     });
-    const text = response.choices[0].message.content.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
-    return JSON.parse(text);
+    const parsed = extractJsonObject(completion.content);
+    return {
+      ...parsed,
+      mlAnalysis: {
+        modelVersion: ml.modelVersion,
+        yieldRangeQuintals: ml.yieldRangeQuintals,
+        grossIncomeInr: ml.grossIncomeInr,
+        investmentCostInr: ml.investmentCostInr,
+        netProfitInr: ml.netProfitInr,
+        roiPercent: ml.roiPercent,
+        breakEvenPricePerQuintal: ml.breakEvenPricePerQuintal,
+      },
+      _provider: `${completion.provider}:${completion.model}`,
+    };
+  } catch {
+    return {
+      ...ml.fallbackEstimate,
+      mlAnalysis: {
+        modelVersion: ml.modelVersion,
+        yieldRangeQuintals: ml.yieldRangeQuintals,
+        grossIncomeInr: ml.grossIncomeInr,
+        investmentCostInr: ml.investmentCostInr,
+        netProfitInr: ml.netProfitInr,
+        roiPercent: ml.roiPercent,
+        breakEvenPricePerQuintal: ml.breakEvenPricePerQuintal,
+      },
+      _provider: 'ml-fallback:yield-roi-v1',
+    };
   }
-
-  throw new Error('No AI API keys configured.');
 }
 
 // ============================================
-// GOVERNMENT SCHEME FINDER
+// 7. GOVERNMENT SCHEME FINDER
 // ============================================
+function buildFallbackSchemes(data) {
+  return {
+    schemes: [
+      {
+        name: 'PM-KISAN (Pradhan Mantri Kisan Samman Nidhi)',
+        eligibility: `Small and marginal landholding farmers in ${data.state || 'India'} (${data.farmSize || 'N/A'} acres).`,
+        benefits: '₹6,000 per year directly to bank account in three equal installments.',
+        applicationProcess: 'Apply online at pmkisan.gov.in or via nearest CSC center.',
+      },
+      {
+        name: 'Pradhan Mantri Fasal Bima Yojana (PMFBY)',
+        eligibility: `Farmers cultivating notified crops including ${data.crop || 'major crops'}.`,
+        benefits: 'Comprehensive crop insurance against natural calamities, pests, and disease.',
+        applicationProcess: 'Apply via pmfby.gov.in, bank branch, or CSC before sowing cutoff.',
+      },
+      {
+        name: 'Kisan Credit Card (KCC)',
+        eligibility: `All eligible farmers in ${data.state || 'India'} including ${data.category || 'General'} category.`,
+        benefits: 'Low-interest short-term crop credit (effective ~4% with timely repayment).',
+        applicationProcess: 'Visit your local cooperative or nationalized bank with land records (7/12 extract).',
+      },
+    ],
+    _provider: 'rule-fallback:schemes-v1',
+  };
+}
 
 async function getGovernmentSchemes(data, language = 'en') {
-  const prompt = `As an agricultural policy expert for India, recommend relevant government schemes based on these inputs. Respond ONLY with valid JSON, no markdown.
-
-Farmer Profile:
-- State: ${data.state}
-- Farm Size: ${data.farmSize} acres
-- Primary Crop: ${data.crop}
-- Caste/Category: ${data.category || 'General'}
-- Gender: ${data.gender || 'Male'}
-Language: ${language === 'hi' ? 'Hindi' : language === 'mr' ? 'Marathi' : 'English'}
-
-Required JSON format:
-{
-  "schemes": [
-    {
-      "name": "Scheme Name",
-      "eligibility": "Brief eligibility criteria matching the profile",
-      "benefits": "Key benefits",
-      "applicationProcess": "How to apply (portal name or office)"
-    }
-  ]
-}
-Return up to 4 highly relevant schemes.`;
-
-  if (GEMINI_API_KEY) {
-    try {
-      const { GoogleGenerativeAI } = require('@google/generative-ai');
-      const genAI = new GoogleGenerativeAI(GEMINI_API_KEY);
-      const model = genAI.getGenerativeModel({ model: 'gemini-2.0-flash' });
-      const result = await model.generateContent({
-        contents: [{ role: 'user', parts: [{ text: prompt }] }],
-        generationConfig: {
-          responseMimeType: 'application/json',
-          temperature: 0.3,
-          topK: 40,
-          maxOutputTokens: 2048
-        }
-      });
-      const text = result.response.text().replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
-      return JSON.parse(text);
-    } catch (err) {
-      console.warn('Gemini scheme finder failed:', err.message);
-    }
+  if (getConfig().aiMockMode) {
+    return buildFallbackSchemes(data);
   }
 
-  if (OPENAI_API_KEY) {
-    const OpenAI = require('openai');
-    const openai = new OpenAI({ apiKey: OPENAI_API_KEY });
-    const response = await openai.chat.completions.create({
-      model: 'gpt-4o',
-      messages: [{ role: 'user', content: prompt }],
-      max_tokens: 1000,
+  const prompt = `As an Indian agricultural policy expert, recommend up to 4 government schemes matching this farmer profile. Respond ONLY with valid JSON.
+State: ${data.state}, Farm Size: ${data.farmSize} acres, Crop: ${data.crop || 'General'}, Category: ${data.category || 'General'}, Gender: ${data.gender || 'Male'}, Language: ${languageLabel(language)}.
+JSON format: {"schemes":[{"name":"...","eligibility":"...","benefits":"...","applicationProcess":"..."}]}`;
+
+  try {
+    const completion = await routeCompletion([{ role: 'user', content: prompt }], {
+      temperature: 0.25,
+      maxTokens: 1200,
+      jsonMode: true,
     });
-    const text = response.choices[0].message.content.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
-    return JSON.parse(text);
+    const parsed = extractJsonObject(completion.content);
+    return {
+      schemes: Array.isArray(parsed.schemes) ? parsed.schemes : buildFallbackSchemes(data).schemes,
+      _provider: `${completion.provider}:${completion.model}`,
+    };
+  } catch {
+    return buildFallbackSchemes(data);
   }
-
-  throw new Error('No AI API keys configured.');
 }
 
 module.exports = {
@@ -683,4 +644,9 @@ module.exports = {
   getCropCalendar,
   getYieldEstimate,
   getGovernmentSchemes,
+  getAiStatus,
+  extractJsonObject,
+  resolveEffectiveChatLanguage,
+  routeCompletion,
+  setFetchForTests,
 };

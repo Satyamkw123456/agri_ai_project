@@ -1,0 +1,12 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: agri-ai
+resources:
+  - 00-namespace.yaml
+  - 01-configmap.yaml
+  - 02-secret.yaml
+  - 03-postgres.yaml
+  - 04-db-migrate-job.yaml
+  - 05-backend-api.yaml
+  - 06-backend-worker.yaml
+  - 07-frontend.yaml

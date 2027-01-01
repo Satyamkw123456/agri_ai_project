@@ -1,80 +1,66 @@
 const express = require('express');
-const { PrismaClient } = require('@prisma/client');
+const { prisma } = require('../lib/prisma');
+const { analyzeMarketTrends } = require('../ml/agroModels');
 
 const router = express.Router();
-const prisma = new PrismaClient();
 
-// Fallback seed data used ONLY on brand-new installs before the first cron cycle runs.
-// This prevents the UI from being completely blank on launch.
-const FALLBACK_SEED_DATA = [
-  { id: 'mock-1', state: 'Maharashtra', district: 'Pune', mandi: 'Pune APMC', crop: 'Wheat', variety: 'Lokwan', price: 2450, prevPrice: 2390 },
-  { id: 'mock-2', state: 'Maharashtra', district: 'Pune', mandi: 'Pune APMC', crop: 'Rice', variety: 'Basmati', price: 3100, prevPrice: 3137 },
-  { id: 'mock-3', state: 'Maharashtra', district: 'Pune', mandi: 'Pune APMC', crop: 'Onion', variety: 'Red', price: 1800, prevPrice: 1700 },
-  { id: 'mock-4', state: 'Maharashtra', district: 'Nashik', mandi: 'Lasalgaon', crop: 'Onion', variety: 'Red', price: 1650, prevPrice: 1600 },
-  { id: 'mock-5', state: 'Maharashtra', district: 'Nashik', mandi: 'Lasalgaon', crop: 'Tomato', variety: 'Local', price: 1200, prevPrice: 1200 },
-  { id: 'mock-6', state: 'Maharashtra', district: 'Latur', mandi: 'Latur APMC', crop: 'Soybean', variety: 'Yellow', price: 4600, prevPrice: 4530 },
-  { id: 'mock-7', state: 'Maharashtra', district: 'Solapur', mandi: 'Solapur', crop: 'Pomegranate', variety: 'Bhagwa', price: 8500, prevPrice: 8800 },
-  { id: 'mock-8', state: 'Maharashtra', district: 'Jalgaon', mandi: 'Jalgaon', crop: 'Cotton', variety: 'Long Staple', price: 7200, prevPrice: 7100 },
-  { id: 'mock-9', state: 'Maharashtra', district: 'Jalgaon', mandi: 'Jalgaon', crop: 'Banana', variety: 'Robusta', price: 1400, prevPrice: 1350 },
-];
-
-/**
- * Helper to calculate percentage change
- */
 function getChange(current, prev) {
   if (!prev) return 0;
-  return Number(((current - prev) / prev * 100).toFixed(1));
+  return Number((((current - prev) / prev) * 100).toFixed(1));
 }
 
-/**
- * Helper to seed fallback data if DB is completely empty
- */
-async function ensureSeeded() {
-  const count = await prisma.mandiPrice.count();
-  if (count === 0) {
-    console.log('MandiPrice cache is empty. Seeding FALLBACK_SEED_DATA...');
-    for (const item of FALLBACK_SEED_DATA) {
-      await prisma.mandiPrice.create({
-        data: {
-          state: item.state,
-          district: item.district,
-          mandi: item.mandi,
-          crop: item.crop,
-          variety: item.variety,
-          price: item.price,
-          prevPrice: item.prevPrice,
-          fetchedAt: new Date()
-        }
-      });
-    }
-  }
+function deriveFreshnessStatus(row, lastSyncIso) {
+  if (row.dataStatus === 'manual') return 'manual';
+  if (row.source === 'seed' || row.dataStatus === 'seed') return 'seed';
+  const ref = row.fetchedAt ? new Date(row.fetchedAt) : lastSyncIso ? new Date(lastSyncIso) : null;
+  if (!ref || Number.isNaN(ref.getTime())) return 'unavailable';
+  const ageHours = (Date.now() - ref.getTime()) / (1000 * 60 * 60);
+  if (ageHours <= 12) return 'live';
+  if (ageHours <= 48) return 'delayed';
+  return 'stale';
 }
 
-// ============================================
-// GET /api/market/prices
-// ============================================
+// GET /api/market/prices — Real DB-backed mandi prices with honest freshness attribution
+// Never silently fabricates fake prices labeled as "live".
 router.get('/prices', async (req, res, next) => {
   try {
-    const { state, district, crop } = req.query;
-    await ensureSeeded();
-    
-    const whereClause = {};
-    if (state) whereClause.state = { equals: state };
-    // Case insensitive filter for district and crop
-    if (district) whereClause.district = district;
-    if (crop) whereClause.crop = crop;
-    
-    // Perform manual case insensitive filtering if needed, or just Prisma findMany
-    const dbData = await prisma.mandiPrice.findMany({
-      orderBy: { fetchedAt: 'desc' }
-    });
+    const { state, district, crop, market, search, from, to } = req.query;
+    const limit = Math.min(300, Math.max(1, parseInt(req.query.limit, 10) || 100));
 
-    let filteredData = dbData;
-    if (state) filteredData = filteredData.filter(d => d.state.toLowerCase() === state.toLowerCase());
-    if (district) filteredData = filteredData.filter(d => d.district.toLowerCase() === district.toLowerCase());
-    if (crop) filteredData = filteredData.filter(d => d.crop.toLowerCase() === crop.toLowerCase());
+    const where = {};
+    if (state && state !== 'ALL') where.state = { equals: String(state).trim(), mode: 'insensitive' };
+    if (district && district !== 'ALL') where.district = { equals: String(district).trim(), mode: 'insensitive' };
+    if (crop && crop !== 'ALL') where.crop = { equals: String(crop).trim(), mode: 'insensitive' };
+    if (market && market !== 'ALL') where.mandi = { contains: String(market).trim(), mode: 'insensitive' };
+    if (search) {
+      const s = String(search).trim();
+      where.OR = [
+        { crop: { contains: s, mode: 'insensitive' } },
+        { mandi: { contains: s, mode: 'insensitive' } },
+        { district: { contains: s, mode: 'insensitive' } },
+        { variety: { contains: s, mode: 'insensitive' } },
+      ];
+    }
+    if (from || to) {
+      where.fetchedAt = {};
+      if (from) {
+        const d = new Date(String(from));
+        if (!Number.isNaN(d.getTime())) where.fetchedAt.gte = d;
+      }
+      if (to) {
+        const d = new Date(String(to));
+        if (!Number.isNaN(d.getTime())) where.fetchedAt.lte = new Date(d.setHours(23, 59, 59, 999));
+      }
+    }
 
-    const result = filteredData.map(item => ({
+    const [dbData, lastFetchSetting] = await Promise.all([
+      prisma.mandiPrice.findMany({ where, orderBy: { fetchedAt: 'desc' }, take: limit }),
+      prisma.systemSetting.findUnique({ where: { id: 'last_mandi_fetch' } }),
+    ]);
+
+    const lastUpdated = lastFetchSetting?.value || null;
+
+    const result = dbData.map((item) => ({
       id: item.id,
       state: item.state,
       district: item.district,
@@ -82,9 +68,37 @@ router.get('/prices', async (req, res, next) => {
       crop: item.crop,
       variety: item.variety,
       price: item.price,
+      prevPrice: item.prevPrice,
+      minPrice: item.minPrice,
+      maxPrice: item.maxPrice,
+      unit: item.unit || 'Rs/Quintal',
+      source: item.source || 'agmarknet',
+      dataStatus: deriveFreshnessStatus(item, lastUpdated),
       change: getChange(item.price, item.prevPrice),
-      date: item.fetchedAt.toISOString()
+      reportedDate: (item.reportedDate || item.fetchedAt).toISOString(),
+      date: item.fetchedAt.toISOString(),
     }));
+
+    const overallStatus =
+      result.length === 0
+        ? 'unavailable'
+        : result.some((r) => r.dataStatus === 'live')
+          ? 'live'
+          : result.some((r) => r.dataStatus === 'delayed')
+            ? 'delayed'
+            : result.some((r) => r.dataStatus === 'stale')
+              ? 'stale'
+              : result[0].dataStatus;
+
+    if (req.query.includeMeta === 'true') {
+      return res.json({
+        prices: result,
+        analytics: analyzeMarketTrends(result),
+        dataStatus: overallStatus,
+        source: lastUpdated ? 'agmarknet-sync' : result.length ? result[0].source : 'none',
+        lastUpdated,
+      });
+    }
 
     res.json(result);
   } catch (err) {
@@ -92,31 +106,70 @@ router.get('/prices', async (req, res, next) => {
   }
 });
 
-// ============================================
-// GET /api/market/crops — List available crops
-// ============================================
-router.get('/crops', async (req, res, next) => {
+// GET /api/market/trends — Statistical trend & summary metrics
+router.get('/trends', async (req, res, next) => {
   try {
-    await ensureSeeded();
-    const data = await prisma.mandiPrice.findMany({ select: { crop: true } });
-    const crops = [...new Set(data.map(d => d.crop))].sort();
-    res.json(crops);
+    const { state, district, crop } = req.query;
+    const where = {};
+    if (state) where.state = { equals: String(state).trim(), mode: 'insensitive' };
+    if (district) where.district = { equals: String(district).trim(), mode: 'insensitive' };
+    if (crop) where.crop = { equals: String(crop).trim(), mode: 'insensitive' };
+
+    const dbData = await prisma.mandiPrice.findMany({ where, orderBy: { fetchedAt: 'desc' }, take: 200 });
+    const rows = dbData.map((item) => ({
+      price: item.price,
+      change: getChange(item.price, item.prevPrice),
+    }));
+
+    res.json({
+      success: true,
+      filters: { state: state || null, district: district || null, crop: crop || null },
+      analytics: analyzeMarketTrends(rows),
+    });
   } catch (err) {
     next(err);
   }
 });
 
-// ============================================
-// GET /api/market/districts — List available districts
-// ============================================
+// GET /api/market/states
+router.get('/states', async (_req, res, next) => {
+  try {
+    const data = await prisma.mandiPrice.findMany({
+      distinct: ['state'],
+      select: { state: true },
+      orderBy: { state: 'asc' },
+    });
+    res.json(data.map((d) => d.state));
+  } catch (err) {
+    next(err);
+  }
+});
+
+// GET /api/market/crops
+router.get('/crops', async (_req, res, next) => {
+  try {
+    const data = await prisma.mandiPrice.findMany({
+      distinct: ['crop'],
+      select: { crop: true },
+      orderBy: { crop: 'asc' },
+    });
+    res.json(data.map((d) => d.crop));
+  } catch (err) {
+    next(err);
+  }
+});
+
+// GET /api/market/districts
 router.get('/districts', async (req, res, next) => {
   try {
-    const { state = 'Maharashtra' } = req.query;
-    await ensureSeeded();
-    const data = await prisma.mandiPrice.findMany({ select: { district: true, state: true } });
-    const stateData = data.filter(d => d.state.toLowerCase() === state.toLowerCase());
-    const districts = [...new Set(stateData.map(d => d.district))].sort();
-    res.json(districts);
+    const state = req.query.state ? String(req.query.state).trim() : '';
+    const data = await prisma.mandiPrice.findMany({
+      ...(state && state !== 'ALL' ? { where: { state: { equals: state, mode: 'insensitive' } } } : {}),
+      distinct: ['district'],
+      select: { district: true },
+      orderBy: { district: 'asc' },
+    });
+    res.json(data.map((d) => d.district));
   } catch (err) {
     next(err);
   }

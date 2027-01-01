@@ -2,6 +2,7 @@
 
 import { Mail, Phone, MapPin, CheckCircle2, AlertTriangle, Loader2 } from "lucide-react";
 import { useState } from "react";
+import { API_BASE_URL } from "@/lib/api";
 
 export default function Contact() {
   const [formData, setFormData] = useState({ name: '', email: '', phone: '', message: '' });
@@ -14,8 +15,7 @@ export default function Contact() {
     setErrorMessage('');
 
     try {
-      // Connects directly to the structured Express backend running on Port 5000!
-      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api'}/contact`, {
+      const res = await fetch(`${API_BASE_URL}/contact`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(formData)
@@ -34,11 +34,11 @@ export default function Contact() {
       setStatus('SUCCESS');
       setFormData({ name: '', email: '', phone: '', message: '' });
       setTimeout(() => setStatus('IDLE'), 5000);
-    } catch (err: any) {
+    } catch (err) {
       console.error(err);
       setStatus('ERROR');
-      // Graceful error display showing backend response
-      setErrorMessage(err.message || "Failed to reach backend API. Is Postgres running?");
+      const message = err instanceof Error ? err.message : 'Failed to reach backend API.';
+      setErrorMessage(message);
     }
   };
 
@@ -52,7 +52,7 @@ export default function Contact() {
             <div>
               <h2 className="heading-h2 text-charcoal mb-6">Contact Us</h2>
               <p className="text-body text-grey text-lg mb-10 max-w-md">
-                Whether you're a farmer looking to adopt the platform, or an enterprise partner wanting API access, we're here to help.
+                Whether you&apos;re a farmer looking to adopt the platform, or an enterprise partner wanting API access, we&apos;re here to help.
               </p>
 
               <div className="space-y-8">

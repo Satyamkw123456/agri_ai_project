@@ -1,0 +1,165 @@
+name: CI/CD — Test, Build & Deploy to AWS
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  id-token: write
+  contents: read
+
+env:
+  AWS_REGION: ${{ vars.AWS_REGION || 'ap-south-1' }}
+  ECR_BACKEND_REPO: ${{ vars.ECR_BACKEND_REPO || 'agri-ai-backend' }}
+  ECR_FRONTEND_REPO: ${{ vars.ECR_FRONTEND_REPO || 'agri-ai-frontend' }}
+
+jobs:
+  backend-tests:
+    name: Backend Unit, Stub & Integration Tests
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: agri_ai_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=5
+    env:
+      NODE_ENV: test
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/agri_ai_test?schema=public
+      JWT_SECRET: ci-test-secret-key-minimum-32-characters
+      FRONTEND_URL: http://localhost:3000
+      AI_MOCK_MODE: "true"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ai-agro-backend/package-lock.json
+      - working-directory: ai-agro-backend
+        run: |
+          npm ci
+          npx prisma generate
+          npx prisma db push --skip-generate
+          node prisma/seed.js
+          npm test
+
+  frontend-quality:
+    name: Frontend Lint, Typecheck & Build
+    runs-on: ubuntu-latest
+    env:
+      NEXT_PUBLIC_API_URL: ${{ vars.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ai-agro-platform/package-lock.json
+      - working-directory: ai-agro-platform
+        run: |
+          npm ci
+          npm run lint
+          npx tsc --noEmit
+          npm run build
+
+  e2e-tests:
+    name: Playwright E2E (Desktop + Mobile)
+    needs: [backend-tests, frontend-quality]
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: agri_ai_e2e
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=5
+    env:
+      NODE_ENV: test
+      PORT: "5000"
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/agri_ai_e2e?schema=public
+      JWT_SECRET: ci-e2e-secret-key-minimum-32-characters
+      FRONTEND_URL: http://127.0.0.1:3000
+      NEXT_PUBLIC_API_URL: http://127.0.0.1:5000/api
+      PLAYWRIGHT_BASE_URL: http://127.0.0.1:3000
+      AI_MOCK_MODE: "true"
+      ENABLE_CRON: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - working-directory: ai-agro-backend
+        run: |
+          npm ci
+          npx prisma generate
+          npx prisma db push --skip-generate
+          node prisma/seed.js
+      - working-directory: ai-agro-platform
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          npm run build
+      - name: Start servers and run Playwright E2E
+        run: |
+          (cd ai-agro-backend && node server.js &)
+          (cd ai-agro-platform && npx next start -H 127.0.0.1 -p 3000 &)
+          for i in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:5000/api/health >/dev/null && curl -sf http://127.0.0.1:3000/ >/dev/null; then
+              break
+            fi
+            sleep 1
+          done
+          cd ai-agro-platform && npm run test:e2e
+
+  build-and-push-ecr:
+    name: Build & Push Docker Images to AWS ECR
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.AWS_ROLE_ARN != ''
+    needs: [e2e-tests]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+      - id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+      - name: Build & Push Backend Image
+        env:
+          REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          docker build --target runner -t $REGISTRY/$ECR_BACKEND_REPO:$IMAGE_TAG -t $REGISTRY/$ECR_BACKEND_REPO:latest ./ai-agro-backend
+          docker push $REGISTRY/$ECR_BACKEND_REPO:$IMAGE_TAG
+          docker push $REGISTRY/$ECR_BACKEND_REPO:latest
+      - name: Build & Push Frontend Image
+        env:
+          REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          docker build \
+            --build-arg NEXT_PUBLIC_API_URL=${{ vars.NEXT_PUBLIC_API_URL }} \
+            --build-arg NEXT_PUBLIC_VAPID_PUBLIC_KEY=${{ vars.NEXT_PUBLIC_VAPID_PUBLIC_KEY }} \
+            -t $REGISTRY/$ECR_FRONTEND_REPO:$IMAGE_TAG \
+            -t $REGISTRY/$ECR_FRONTEND_REPO:latest \
+            ./ai-agro-platform
+          docker push $REGISTRY/$ECR_FRONTEND_REPO:$IMAGE_TAG
+          docker push $REGISTRY/$ECR_FRONTEND_REPO:latest

@@ -1,11 +1,10 @@
 "use client";
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, type Dispatch, type SetStateAction } from 'react';
 import { MapContainer, TileLayer, Polygon, Marker, Popup, useMapEvents } from 'react-leaflet';
 import L from 'leaflet';
 import { Trash2, Save, MapPin } from 'lucide-react';
 
-// Fix for default marker icons in Leaflet with Next.js
 const DefaultIcon = L.icon({
   iconUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png',
   iconRetinaUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png',
@@ -14,12 +13,19 @@ const DefaultIcon = L.icon({
   iconAnchor: [12, 41],
   popupAnchor: [1, -34],
   tooltipAnchor: [16, -28],
-  shadowSize: [41, 41]
+  shadowSize: [41, 41],
 });
 L.Marker.prototype.options.icon = DefaultIcon;
 
-// Component to handle clicks and draw polygon
-function MapEvents({ points, setPoints, isDrawing }: { points: [number, number][], setPoints: any, isDrawing: boolean }) {
+function MapEvents({
+  points,
+  setPoints,
+  isDrawing,
+}: {
+  points: [number, number][];
+  setPoints: Dispatch<SetStateAction<[number, number][]>>;
+  isDrawing: boolean;
+}) {
   useMapEvents({
     click(e) {
       if (!isDrawing) return;
@@ -32,24 +38,21 @@ function MapEvents({ points, setPoints, isDrawing }: { points: [number, number][
 export default function FarmMap({ initialCoordinates = [] }: { initialCoordinates?: [number, number][] }) {
   const [points, setPoints] = useState<[number, number][]>(initialCoordinates);
   const [isDrawing, setIsDrawing] = useState(false);
-  const [center, setCenter] = useState<[number, number]>([19.7515, 75.7139]); // Default Maharashtra
+  const [center, setCenter] = useState<[number, number]>(
+    initialCoordinates.length > 0 ? initialCoordinates[0] : [19.7515, 75.7139]
+  );
 
-  // Try to get user location
   useEffect(() => {
     if (initialCoordinates.length === 0 && 'geolocation' in navigator) {
       navigator.geolocation.getCurrentPosition((pos) => {
         setCenter([pos.coords.latitude, pos.coords.longitude]);
       });
-    } else if (initialCoordinates.length > 0) {
-      setCenter(initialCoordinates[0]);
     }
-  }, [initialCoordinates]);
+  }, [initialCoordinates.length]);
 
-  // Calculate approximate area in acres (very rough estimation based on simple polygon)
   const calculateArea = (pts: [number, number][]) => {
-    if (pts.length < 3) return 0;
-    // Simple spherical polygon area formula (approximate)
-    const earthRadius = 6371000; // meters
+    if (pts.length < 3) return '0';
+    const earthRadius = 6371000;
     let area = 0;
     for (let i = 0; i < pts.length; i++) {
       const p1 = pts[i];
@@ -61,35 +64,36 @@ export default function FarmMap({ initialCoordinates = [] }: { initialCoordinate
       area += (lon2 - lon1) * (2 + Math.sin(lat1) + Math.sin(lat2));
     }
     area = Math.abs((area * earthRadius * earthRadius) / 2);
-    const acres = area * 0.000247105;
-    return acres.toFixed(2);
+    return (area * 0.000247105).toFixed(2);
   };
 
   return (
     <div className="flex flex-col h-full bg-white rounded-2xl shadow-sm border border-border overflow-hidden">
-      
-      {/* Map Controls */}
       <div className="p-4 bg-gray-50 border-b border-border flex flex-wrap gap-4 justify-between items-center z-10 relative">
         <div className="flex items-center gap-3">
           <MapPin className="text-primary" size={20} />
           <div>
             <h3 className="font-bold text-charcoal text-sm">Farm Boundary</h3>
             <p className="text-xs text-grey">
-              {points.length < 3 ? 'Click on map to draw farm perimeter' : `Estimated Area: ${calculateArea(points)} Acres`}
+              {points.length < 3
+                ? 'Click on map to draw farm perimeter'
+                : `Estimated Area: ${calculateArea(points)} Acres`}
             </p>
           </div>
         </div>
 
         <div className="flex gap-2">
           {isDrawing ? (
-            <button 
+            <button
+              type="button"
               onClick={() => setIsDrawing(false)}
               className="px-4 py-2 bg-charcoal text-white text-sm font-medium rounded-lg hover:bg-black transition-colors"
             >
               Stop Drawing
             </button>
           ) : (
-            <button 
+            <button
+              type="button"
               onClick={() => setIsDrawing(true)}
               className="px-4 py-2 bg-primary text-white text-sm font-medium rounded-lg hover:bg-primary-600 transition-colors shadow-sm"
             >
@@ -97,7 +101,8 @@ export default function FarmMap({ initialCoordinates = [] }: { initialCoordinate
             </button>
           )}
 
-          <button 
+          <button
+            type="button"
             onClick={() => setPoints([])}
             disabled={points.length === 0}
             className="px-3 py-2 bg-red-50 text-red-600 border border-red-200 text-sm font-medium rounded-lg hover:bg-red-100 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
@@ -108,24 +113,18 @@ export default function FarmMap({ initialCoordinates = [] }: { initialCoordinate
         </div>
       </div>
 
-      {/* Map Container */}
       <div className="h-[500px] w-full relative z-0">
-        <MapContainer 
-          center={center} 
-          zoom={13} 
-          scrollWheelZoom={true} 
-          className="h-full w-full"
-        >
+        <MapContainer center={center} zoom={13} scrollWheelZoom={true} className="h-full w-full">
           <TileLayer
             attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
             url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
           />
           <MapEvents points={points} setPoints={setPoints} isDrawing={isDrawing} />
-          
+
           {points.length > 0 && (
-            <Polygon 
-              positions={points} 
-              pathOptions={{ color: '#2e7d32', fillColor: '#4caf50', fillOpacity: 0.4, weight: 3 }} 
+            <Polygon
+              positions={points}
+              pathOptions={{ color: '#2e7d32', fillColor: '#4caf50', fillOpacity: 0.4, weight: 3 }}
             />
           )}
 
@@ -138,15 +137,15 @@ export default function FarmMap({ initialCoordinates = [] }: { initialCoordinate
 
         {isDrawing && (
           <div className="absolute bottom-6 left-1/2 -translate-x-1/2 z-[1000] bg-charcoal/90 text-white px-4 py-2 rounded-full text-sm font-medium shadow-lg backdrop-blur-sm flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-green-500 animate-pulse"></span>
+            <span className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
             Click map to add boundary points
           </div>
         )}
       </div>
 
-      {/* Save Button (Mock functionality for now) */}
       <div className="p-4 bg-white border-t border-border flex justify-end z-10 relative">
-        <button 
+        <button
+          type="button"
           disabled={points.length < 3}
           className="btn-primary py-2.5 px-6 flex items-center gap-2 text-sm disabled:opacity-50 disabled:cursor-not-allowed"
           onClick={() => alert(`Farm coordinates saved! Area: ${calculateArea(points)} acres.`)}
@@ -154,7 +153,6 @@ export default function FarmMap({ initialCoordinates = [] }: { initialCoordinate
           <Save size={16} /> Save Farm Profile
         </button>
       </div>
-
     </div>
   );
 }

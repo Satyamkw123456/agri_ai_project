@@ -1,260 +1,485 @@
 'use client';
 
-import React, { useEffect, useState, useRef } from 'react';
-import { useAppSelector } from '@/store/hooks';
-import { offlineService } from '@/services/offlineService';
+import React, { useState, useRef } from 'react';
+import Link from 'next/link';
+import {
+  Camera,
+  Upload,
+  Loader2,
+  AlertTriangle,
+  RefreshCw,
+  CheckCircle2,
+  ThumbsUp,
+  ThumbsDown,
+  History,
+  WifiOff,
+  X,
+} from 'lucide-react';
 import { apiService } from '@/services/apiService';
-import { useRouter } from 'next/navigation';
+import { offlineService } from '@/services/offlineService';
+import { resolveMediaUrl } from '@/lib/api';
+import { compressImageFile, isNativePlatform, nativeCamera } from '@/lib/native/platform';
+import { useAppSelector } from '@/store/hooks';
+import { useFarmerContext } from '@/components/dashboard/FarmerContext';
+import { VoiceInput, SpeakButton } from '@/components/ui/VoiceInput';
+import {
+  PageHeader,
+  DSCard,
+  DSCardContent,
+  DSButton,
+  Badge,
+  Label,
+  Select,
+  Textarea,
+  InfoBanner,
+  ErrorBanner,
+  useToast,
+} from '@/components/ui/primitives';
+
+const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+const MAX_BYTES = 10 * 1024 * 1024;
+const CROP_OPTIONS = [
+  'Wheat', 'Rice', 'Cotton', 'Soybean', 'Tomato', 'Onion', 'Potato',
+  'Sugarcane', 'Maize', 'Pomegranate', 'Grapes', 'Chilli', 'Other',
+];
+
+interface ScanResult {
+  id: string;
+  cropType: string;
+  disease: string;
+  confidence: number | null;
+  severity: string;
+  description?: string;
+  treatment?: {
+    chemical?: string;
+    organic?: string;
+    preventive?: string;
+  };
+  costEstimate?: string;
+  urgency?: string;
+  provider?: string;
+  modelVersion?: string;
+  disclaimer?: string;
+  imageUrl?: string;
+}
 
 export default function DiseaseDetectPage() {
-    const { isAuthenticated } = useAppSelector((state) => state.auth);
-    const token = typeof window !== "undefined" ? localStorage.getItem("accessToken") : null;
-    const router = useRouter();
-    const [progress, setProgress] = useState(0);
-    const [scanState, setScanState] = useState<'IDLE' | 'SCANNING' | 'RESULTS'>('IDLE');
-    const [selectedFile, setSelectedFile] = useState<File | null>(null);
-    const [isOffline, setIsOffline] = useState(false);
-    
-    useEffect(() => {
-        if (!isAuthenticated) router.push('/login');
-        setIsOffline(!navigator.onLine);
-        const handleOffline = () => setIsOffline(true);
-        const handleOnline = () => setIsOffline(false);
-        window.addEventListener('offline', handleOffline);
-        window.addEventListener('online', handleOnline);
-        return () => {
-            window.removeEventListener('offline', handleOffline);
-            window.removeEventListener('online', handleOnline);
-        };
-    }, [isAuthenticated, router]);
+  const { user } = useAppSelector((state) => state.auth);
+  const { farms, selectedFarmId } = useFarmerContext();
+  const { notify } = useToast();
+  const fileRef = useRef<HTMLInputElement>(null);
+  const cameraRef = useRef<HTMLInputElement>(null);
 
-    const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-        if (e.target.files && e.target.files[0]) {
-            setSelectedFile(e.target.files[0]);
-        }
-    };
+  const [file, setFile] = useState<File | null>(null);
+  const [preview, setPreview] = useState<string | null>(null);
+  const [cropType, setCropType] = useState('Tomato');
+  const [farmId, setFarmId] = useState(selectedFarmId || '');
+  const [notes, setNotes] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [result, setResult] = useState<ScanResult | null>(null);
+  const [queuedOffline, setQueuedOffline] = useState(false);
+  const [feedbackSent, setFeedbackSent] = useState<'helpful' | 'inaccurate' | null>(null);
 
-    const handleScan = async () => {
-        if (!selectedFile) return;
+  const handleSelectFile = async (selected: File | null) => {
+    setError(null);
+    setResult(null);
+    setQueuedOffline(false);
+    setFeedbackSent(null);
+    if (!selected) return;
 
-        setScanState('SCANNING');
-        
-        if (isOffline) {
-            // Queue offline
-            const reader = new FileReader();
-            reader.readAsDataURL(selectedFile);
-            reader.onload = async () => {
-                await offlineService.queueMessage('DISEASE_SCAN', { 
-                    image: reader.result, 
-                    cropType: 'Rice',
-                    token: token 
-                });
-                alert('You are offline. Scan has been queued and will upload when connectivity is restored.');
-                setScanState('IDLE');
-                setSelectedFile(null);
-            };
-            return;
-        }
+    if (!ALLOWED_TYPES.includes(selected.type)) {
+      setError('Only JPEG, PNG, and WebP images are supported.');
+      return;
+    }
+    if (selected.size > MAX_BYTES) {
+      setError('Image size must not exceed 10 MB.');
+      return;
+    }
+    const optimized = await compressImageFile(selected);
+    setFile(optimized);
+    setPreview(URL.createObjectURL(optimized));
+  };
 
-        // Simulate network or real call if connected
-        try {
-            // we can call apiService.detectDisease here, but for now we simulate the Stitch result
-            setTimeout(() => {
-                setScanState('RESULTS');
-                setTimeout(() => setProgress(94), 300);
-            }, 1500);
-        } catch (err) {
-            console.error('Scan error:', err);
-            setScanState('IDLE');
-        }
-    };
+  const handleNativePick = async (source: 'camera' | 'photos') => {
+    if (!isNativePlatform()) {
+      if (source === 'camera') cameraRef.current?.click();
+      else fileRef.current?.click();
+      return;
+    }
+    const res = await nativeCamera.captureOrPick(source);
+    if (res.cancelled) return;
+    if (res.denied) {
+      setError(
+        source === 'camera'
+          ? 'Camera permission denied. Enable camera access in Android Settings or upload from Gallery.'
+          : 'Gallery permission denied. Enable photo access in Android Settings.'
+      );
+      return;
+    }
+    if (res.file) {
+      setError(null);
+      setResult(null);
+      setQueuedOffline(false);
+      setFeedbackSent(null);
+      setFile(res.file);
+      setPreview(URL.createObjectURL(res.file));
+      return;
+    }
+    if (res.error) {
+      setError(res.error);
+    }
+  };
 
-    const radius = 50;
-    const circumference = radius * 2 * Math.PI;
-    const offset = circumference - (progress / 100 * circumference);
+  const clearSelection = () => {
+    setFile(null);
+    if (preview) URL.revokeObjectURL(preview);
+    setPreview(null);
+    setResult(null);
+    setError(null);
+    setQueuedOffline(false);
+    setFeedbackSent(null);
+    if (fileRef.current) fileRef.current.value = '';
+    if (cameraRef.current) cameraRef.current.value = '';
+  };
 
-    if (scanState === 'IDLE' || scanState === 'SCANNING') {
-        return (
-            <div className="bg-background min-h-screen text-on-surface font-body-md pt-8 px-margin-mobile md:px-margin-desktop">
-                <div className="max-w-2xl mx-auto bg-white p-xl rounded-2xl shadow-[0px_4px_20px_rgba(27,67,50,0.08)] border border-outline-variant/20 mt-12">
-                    <h2 className="font-headline-lg text-headline-lg text-primary mb-md">New Field Scan</h2>
-                    <p className="font-body-md text-on-surface-variant mb-lg">Upload a photo of your crop to analyze for diseases and anomalies.</p>
-                    
-                    <div className="border-2 border-dashed border-outline-variant rounded-xl p-xl flex flex-col items-center justify-center bg-surface-container-low mb-lg">
-                        <span className="material-symbols-outlined text-4xl text-secondary mb-md">add_a_photo</span>
-                        <input type="file" accept="image/*" onChange={handleFileChange} className="mb-md text-sm text-on-surface-variant" />
-                        {selectedFile && <p className="font-label-sm text-secondary">Selected: {selectedFile.name}</p>}
-                    </div>
-                    
-                    <button 
-                        onClick={handleScan}
-                        disabled={!selectedFile || scanState === 'SCANNING'}
-                        className="w-full bg-primary text-white py-md rounded-xl font-label-md hover:bg-primary-container disabled:opacity-50 transition-all flex items-center justify-center gap-xs"
-                    >
-                        {scanState === 'SCANNING' ? 'Analyzing...' : (isOffline ? 'Queue Offline Scan' : 'Run Analysis')}
-                        {scanState !== 'SCANNING' && <span className="material-symbols-outlined text-[18px]">document_scanner</span>}
-                    </button>
-                </div>
-            </div>
-        );
+  const handleAnalyze = async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    if (!file) {
+      setError('Please upload or capture a crop leaf image first.');
+      return;
+    }
+    setError(null);
+    setSubmitting(true);
+
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      try {
+        await offlineService.queueScan({
+          userId: user?.id || 'anonymous',
+          file,
+          cropType,
+          farmId: farmId || selectedFarmId || null,
+          notes,
+        });
+        setQueuedOffline(true);
+        notify('Offline: scan queued locally. It is NOT yet uploaded to the server.', 'warning');
+      } catch {
+        setError('Unable to queue image locally in this browser.');
+      } finally {
+        setSubmitting(false);
+      }
+      return;
     }
 
-    return (
-        <div className="bg-background min-h-screen text-on-surface font-body-md pb-24">
-            <main className="pt-8 max-w-7xl mx-auto px-margin-mobile md:px-margin-desktop space-y-lg animate-fade-in">
-                {/* Hero Header */}
-                <section className="relative w-full h-[300px] md:h-[400px] rounded-2xl overflow-hidden shadow-lg">
-                    <div 
-                        className="absolute inset-0 bg-cover bg-center" 
-                        style={{ backgroundImage: "url('https://lh3.googleusercontent.com/aida-public/AB6AXuB-chImhr5WTkN3xankG-j6RjWRKgSsZlfueQOoOUgZiXYF6QwsYG3xREOHR12hfky1zdpTvFPVZy_KSCj7a24R3kMt_WaPyXxXYTaF3JUlFUTKVcXEdUSHZiYU8XmLwAEkeP6eHBkrSsqaUtuE9aO5nALYFlwnuaUuwHCJpW12w97GX-oljUv9yp_Lx7UgtAhnlbWLH8JB_far1r_AMj6EbPcQESu59FwKZ2Wr72LAKcZhZQ2VuqxGfdmUKxYTZG5pus_hKtahpxI')" }}
+    try {
+      const res = (await apiService.scanImage(
+        file,
+        cropType,
+        undefined,
+        farmId || selectedFarmId || undefined,
+        notes || undefined
+      )) as { scan: ScanResult };
+      setResult(res.scan);
+      notify('Crop screening completed and saved to your scan history.', 'success');
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unable to analyze this image right now.';
+      setError(msg);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleFeedback = async (feedback: 'helpful' | 'inaccurate') => {
+    if (!result?.id) return;
+    try {
+      await apiService.submitScanFeedback(result.id, feedback);
+      setFeedbackSent(feedback);
+      notify('Feedback saved for quality review.', 'success');
+    } catch {
+      notify('Could not submit feedback right now.', 'error');
+    }
+  };
+
+  const speechSummary = result
+    ? `Preliminary screening for ${result.cropType}: ${result.disease}. Severity: ${result.severity}. ${result.description || ''} ${result.treatment?.organic ? `Organic option: ${result.treatment.organic}.` : ''} Always confirm with a local Krishi Vigyan Kendra.`
+    : '';
+
+  return (
+    <div className="max-w-6xl mx-auto px-4 md:px-6 lg:px-8 py-6">
+      <PageHeader
+        breadcrumbs={[{ label: 'Dashboard', href: '/dashboard' }, { label: 'Crop AI Scan' }]}
+        title="Crop AI Disease Screening"
+        description="Upload or capture a clear leaf photo for preliminary AI screening. All completed scans are persisted to your account history."
+        actions={
+          <Link href="/dashboard/scan-history">
+            <DSButton variant="outline" size="sm">
+              <History className="w-4 h-4" /> View History
+            </DSButton>
+          </Link>
+        }
+      />
+
+      <InfoBanner tone="amber" className="mb-6">
+        <strong>Important Notice:</strong> AI predictions are preliminary screening guidance only — <strong>not confirmed diagnoses</strong>. Consult a local Krishi Vigyan Kendra (KVK) or qualified agronomist before applying consequential chemical treatments.
+      </InfoBanner>
+
+      <div className="grid lg:grid-cols-12 gap-6">
+        {/* Upload & Input Column */}
+        <DSCard className="lg:col-span-5">
+          <DSCardContent>
+            <form onSubmit={handleAnalyze} className="space-y-4">
+              {/* Dropzone */}
+              <div className="border-2 border-dashed border-[#BDD8DC] bg-[#F7F9F7] rounded-2xl p-5 text-center">
+                {preview ? (
+                  <div className="relative">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={preview}
+                      alt="Selected crop leaf preview"
+                      className="w-full h-56 object-cover rounded-xl border border-[#D5E0DE]"
                     />
-                    <div className="absolute inset-0 bg-gradient-to-t from-primary/80 to-transparent"></div>
-                    <div className="absolute bottom-0 left-0 p-xl flex flex-col md:flex-row md:items-end justify-between w-full gap-lg z-10">
-                        <div className="text-white">
-                            <span className="bg-error text-white px-4 py-1 rounded-full font-label-md text-label-md mb-2 inline-block">High Severity</span>
-                            <h2 className="font-display-lg text-display-lg leading-tight">Leaf Blast Detected</h2>
-                            <p className="font-body-lg text-body-lg opacity-90">Magnaporthe oryzae • Rice Paddy Field #04</p>
-                        </div>
-                        <div className="flex gap-md">
-                            <button className="bg-[#D4742C] text-white px-lg py-sm rounded-xl font-label-md hover:brightness-110 transition-all flex items-center gap-2">
-                                <span className="material-symbols-outlined">description</span> Export Report
-                            </button>
-                            <button onClick={() => setScanState('IDLE')} className="bg-white/20 backdrop-blur text-white px-lg py-sm rounded-xl font-label-md hover:bg-white/30 transition-all flex items-center gap-2">
-                                <span className="material-symbols-outlined">refresh</span> New Scan
-                            </button>
-                        </div>
+                    <button
+                      type="button"
+                      onClick={clearSelection}
+                      aria-label="Remove selected image"
+                      className="absolute top-2 right-2 p-1.5 rounded-full bg-[#0D2026]/80 text-white hover:bg-[#B42318] cursor-pointer"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                    <p className="text-xs text-[#536B72] mt-2 truncate">{file?.name} ({((file?.size || 0) / 1024).toFixed(0)} KB)</p>
+                  </div>
+                ) : (
+                  <div className="py-6">
+                    <div className="w-12 h-12 rounded-2xl bg-[#E6F1F3] text-[#0E4D5C] flex items-center justify-center mx-auto mb-3">
+                      <Camera className="w-6 h-6" />
                     </div>
-                </section>
-
-                {/* Analysis Grid */}
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-gutter">
-                    {/* Confidence & Prediction Bento */}
-                    <div className="lg:col-span-4 space-y-gutter">
-                        <div className="bg-surface-container-lowest p-xl rounded-2xl shadow-[0px_4px_20px_rgba(27,67,50,0.08)] border border-outline-variant/30 flex flex-col items-center justify-center text-center">
-                            <h3 className="font-label-md text-label-md text-on-surface-variant uppercase tracking-wider mb-lg">AI Confidence</h3>
-                            <div className="relative w-[120px] h-[120px]">
-                                <svg className="-rotate-90 transform-origin-center" height="120" width="120">
-                                    <circle className="text-surface-container-high" cx="60" cy="60" fill="transparent" r={radius} stroke="currentColor" strokeWidth="10"></circle>
-                                    <circle 
-                                        className="text-secondary transition-all duration-1000 ease-out" 
-                                        cx="60" cy="60" fill="transparent" r={radius} 
-                                        stroke="currentColor" 
-                                        strokeDasharray={circumference} 
-                                        strokeDashoffset={offset} 
-                                        strokeLinecap="round" 
-                                        strokeWidth="10"
-                                    ></circle>
-                                </svg>
-                                <div className="absolute inset-0 flex items-center justify-center">
-                                    <span className="font-headline-md text-headline-md text-primary">{progress}%</span>
-                                </div>
-                            </div>
-                            <p className="mt-md text-on-surface-variant font-body-md px-4">Our neural network confirms the presence of fungal spores with high precision.</p>
-                        </div>
-
-                        <div className="bg-surface-container-highest p-xl rounded-2xl shadow-[0px_4px_20px_rgba(27,67,50,0.08)] border border-outline-variant/30">
-                            <div className="flex items-center gap-3 mb-md">
-                                <span className="material-symbols-outlined text-error text-[32px]">trending_down</span>
-                                <h3 className="font-headline-md text-headline-md">Economic Impact</h3>
-                            </div>
-                            <div className="space-y-sm">
-                                <div className="flex justify-between items-center">
-                                    <span className="text-on-surface-variant">Untreated Loss</span>
-                                    <span className="text-error font-bold">15-20% Yield</span>
-                                </div>
-                                <div className="w-full bg-outline-variant/30 h-3 rounded-full overflow-hidden">
-                                    <div className="bg-error h-full w-[20%]"></div>
-                                </div>
-                                <p className="text-label-sm text-on-surface-variant italic">Estimated revenue reduction: ₹35,000 - ₹48,000 per acre.</p>
-                            </div>
-                        </div>
+                    <p className="text-sm font-semibold text-[#0D2026]">Choose a clear daylight leaf photo</p>
+                    <p className="text-xs text-[#536B72] mt-1">JPEG, PNG, or WebP · Max 10 MB</p>
+                    <div className="flex items-center justify-center gap-2.5 mt-4 flex-wrap">
+                      <input
+                        ref={fileRef}
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        className="sr-only"
+                        onChange={(e) => handleSelectFile(e.target.files?.[0] || null)}
+                      />
+                      <input
+                        ref={cameraRef}
+                        type="file"
+                        accept="image/*"
+                        capture="environment"
+                        className="sr-only"
+                        onChange={(e) => handleSelectFile(e.target.files?.[0] || null)}
+                      />
+                      <DSButton size="sm" variant="outline" onClick={() => void handleNativePick('photos')}>
+                        <Upload className="w-4 h-4" /> Upload Photo
+                      </DSButton>
+                      <DSButton size="sm" variant="secondary" onClick={() => void handleNativePick('camera')}>
+                        <Camera className="w-4 h-4" /> Use Camera
+                      </DSButton>
                     </div>
+                  </div>
+                )}
+              </div>
 
-                    {/* Treatment Plan */}
-                    <div className="lg:col-span-8 space-y-gutter">
-                        <div className="bg-surface-container-lowest rounded-2xl shadow-[0px_4px_20px_rgba(27,67,50,0.08)] border border-outline-variant/30 overflow-hidden">
-                            <div className="p-xl border-b border-outline-variant/30 bg-surface-container-low/50">
-                                <h3 className="font-headline-md text-headline-md flex items-center gap-2 text-primary">
-                                    <span className="material-symbols-outlined text-secondary">medical_services</span>
-                                    Recommended Treatment Plan
-                                </h3>
-                            </div>
-                            <div className="p-xl grid grid-cols-1 md:grid-cols-2 gap-xl">
-                                <div className="space-y-md">
-                                    <h4 className="font-label-md text-[#D4742C] uppercase tracking-wide">Fungicides (Immediate)</h4>
-                                    <ul className="space-y-md">
-                                        <li className="flex items-start gap-3">
-                                            <span className="material-symbols-outlined text-on-surface-variant mt-1 text-[20px]">check_circle</span>
-                                            <div>
-                                                <p className="font-label-md">Tricyclazole 75% WP</p>
-                                                <p className="text-label-sm text-on-surface-variant">Apply 120g/acre diluted in 200L water.</p>
-                                            </div>
-                                        </li>
-                                        <li className="flex items-start gap-3">
-                                            <span className="material-symbols-outlined text-on-surface-variant mt-1 text-[20px]">check_circle</span>
-                                            <div>
-                                                <p className="font-label-md">Azoxystrobin + Difenoconazole</p>
-                                                <p className="text-label-sm text-on-surface-variant">Broad spectrum preventive measure.</p>
-                                            </div>
-                                        </li>
-                                    </ul>
-                                </div>
-                                <div className="space-y-md">
-                                    <h4 className="font-label-md text-secondary uppercase tracking-wide">Organic Alternatives</h4>
-                                    <ul className="space-y-md">
-                                        <li className="flex items-start gap-3">
-                                            <span className="material-symbols-outlined text-secondary mt-1 text-[20px]">eco</span>
-                                            <div>
-                                                <p className="font-label-md">Neem Oil Spray</p>
-                                                <p className="text-label-sm text-on-surface-variant">5ml per liter of water. Apply at dusk.</p>
-                                            </div>
-                                        </li>
-                                    </ul>
-                                </div>
-                            </div>
-                            <div className="p-xl bg-secondary-container/20 border-t border-outline-variant/30 flex flex-col md:flex-row items-center justify-between gap-md">
-                                <div className="flex items-center gap-3">
-                                    <div className="w-10 h-10 rounded-full bg-secondary-container flex items-center justify-center text-on-secondary-container">
-                                        <span className="material-symbols-outlined">smart_toy</span>
-                                    </div>
-                                    <p className="text-label-md">Was this analysis accurate for your field condition?</p>
-                                </div>
-                                <div className="flex gap-sm">
-                                    <button className="flex items-center gap-2 px-md py-xs rounded-full border border-outline hover:bg-surface-container-high transition-all text-on-surface-variant">
-                                        <span className="material-symbols-outlined text-[18px]">thumb_up</span> Correct
-                                    </button>
-                                    <button className="flex items-center gap-2 px-md py-xs rounded-full border border-outline hover:bg-surface-container-high transition-all text-on-surface-variant">
-                                        <span className="material-symbols-outlined text-[18px]">thumb_down</span> Incorrect
-                                    </button>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter">
-                            <button className="bg-primary text-white p-lg rounded-2xl flex items-center justify-between group hover:shadow-xl transition-all">
-                                <div className="flex items-center gap-4 text-left">
-                                    <span className="material-symbols-outlined text-[36px] text-primary-fixed">calendar_today</span>
-                                    <div>
-                                        <h4 className="font-label-md">Schedule Treatment</h4>
-                                        <p className="text-label-sm opacity-80">Add to farm operations calendar</p>
-                                    </div>
-                                </div>
-                                <span className="material-symbols-outlined group-hover:translate-x-1 transition-transform">arrow_forward</span>
-                            </button>
-                            <button className="bg-white border-2 border-primary text-primary p-lg rounded-2xl flex items-center justify-between group hover:bg-primary/5 transition-all">
-                                <div className="flex items-center gap-4 text-left">
-                                    <span className="material-symbols-outlined text-[36px]">local_pharmacy</span>
-                                    <div>
-                                        <h4 className="font-label-md">Order Supplies</h4>
-                                        <p className="text-label-sm text-on-surface-variant">Quick buy recommended fungicides</p>
-                                    </div>
-                                </div>
-                                <span className="material-symbols-outlined group-hover:translate-x-1 transition-transform">arrow_forward</span>
-                            </button>
-                        </div>
-                    </div>
+              <div className="grid sm:grid-cols-2 gap-4">
+                <div>
+                  <Label htmlFor="scan-crop" required>Crop Type</Label>
+                  <Select id="scan-crop" value={cropType} onChange={(e) => setCropType(e.target.value)}>
+                    {CROP_OPTIONS.map((c) => (
+                      <option key={c} value={c}>{c}</option>
+                    ))}
+                  </Select>
                 </div>
-            </main>
-        </div>
-    );
+                <div>
+                  <Label htmlFor="scan-farm">Linked Farm Plot</Label>
+                  <Select
+                    id="scan-farm"
+                    value={farmId || selectedFarmId}
+                    onChange={(e) => setFarmId(e.target.value)}
+                  >
+                    <option value="">None (unlinked)</option>
+                    {farms.map((f) => (
+                      <option key={f.id} value={f.id}>{f.name}</option>
+                    ))}
+                  </Select>
+                </div>
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <Label htmlFor="scan-notes" className="mb-0">Observed Symptoms (Optional)</Label>
+                  <VoiceInput
+                    compact={false}
+                    language={user?.language || 'en'}
+                    onResult={(text) => setNotes((prev) => `${prev}${prev ? ' ' : ''}${text}`)}
+                    onErrorMessage={(msg) => notify(msg, 'warning')}
+                  />
+                </div>
+                <Textarea
+                  id="scan-notes"
+                  rows={3}
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  placeholder="Describe spots, yellowing, curling, or use Voice to dictate..."
+                />
+              </div>
+
+              {error && <ErrorBanner message={error} onRetry={file ? () => handleAnalyze() : undefined} />}
+
+              {queuedOffline && (
+                <div className="p-4 rounded-xl bg-[#EBF5FB] border border-[#B8DAF0] text-[#1D74A8] text-xs flex items-start gap-2.5">
+                  <WifiOff className="w-4 h-4 shrink-0 mt-0.5" />
+                  <div>
+                    <strong>Pending Offline Sync:</strong> This image is stored only in your browser queue (no credentials stored). It has <strong>not</strong> been analyzed or saved on the server yet.
+                  </div>
+                </div>
+              )}
+
+              <DSButton type="submit" size="lg" loading={submitting} disabled={!file} className="w-full">
+                {submitting ? 'Analyzing Leaf Image...' : 'Run Screening Analysis'}
+              </DSButton>
+            </form>
+          </DSCardContent>
+        </DSCard>
+
+        {/* Results Column */}
+        <DSCard className="lg:col-span-7 flex flex-col">
+          <DSCardContent className="flex-1 flex flex-col">
+            {submitting ? (
+              <div className="flex-1 flex flex-col items-center justify-center py-16 text-center">
+                <Loader2 className="w-10 h-10 text-[#0E4D5C] animate-spin mb-4" />
+                <h2 className="text-lg font-bold text-[#0D2026]">Uploading & Screening Image...</h2>
+                <p className="text-sm text-[#536B72] mt-1 max-w-sm">
+                  Validating file format, persisting scan record, and querying the configured vision model.
+                </p>
+              </div>
+            ) : !result ? (
+              <div className="flex-1 flex flex-col items-center justify-center py-16 text-center text-[#536B72]">
+                <Camera className="w-12 h-12 text-[#BDD8DC] mb-3" />
+                <h2 className="text-base font-bold text-[#0D2026]">Ready for screening</h2>
+                <p className="text-sm mt-1 max-w-md">
+                  Upload a leaf photo and click <strong>Run Screening Analysis</strong>. Real results from the backend vision service will appear here with safety notes and next steps.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-5">
+                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 pb-4 border-b border-[#E3ECEB]">
+                  <div className="flex items-start gap-4">
+                    {result.imageUrl && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={resolveMediaUrl(result.imageUrl)}
+                        alt={result.cropType}
+                        className="w-20 h-20 rounded-xl object-cover border border-[#D5E0DE] shrink-0"
+                      />
+                    )}
+                    <div>
+                      <div className="flex items-center gap-2 flex-wrap mb-1">
+                        <Badge tone="amber">AI Prediction — Unverified</Badge>
+                        <Badge tone={['high', 'severe', 'critical'].includes((result.severity || '').toLowerCase()) ? 'danger' : 'sage'}>
+                          {result.severity || 'Unknown'} Severity
+                        </Badge>
+                      </div>
+                      <h2 className="text-xl font-extrabold text-[#0D2026]">{result.disease}</h2>
+                      <p className="text-xs text-[#536B72] mt-0.5">
+                        Crop: <strong>{result.cropType}</strong>
+                        {result.provider && ` · Provider: ${result.provider}`}
+                        {result.modelVersion && ` (${result.modelVersion})`}
+                      </p>
+                    </div>
+                  </div>
+                  <SpeakButton text={speechSummary} language={user?.language || 'en'} />
+                </div>
+
+                {/* Model Confidence (shown ONLY when genuinely returned) */}
+                {result.confidence !== null && result.confidence !== undefined ? (
+                  <div className="p-4 rounded-xl bg-[#F7F9F7] border border-[#D5E0DE]">
+                    <div className="flex justify-between text-xs font-semibold mb-1.5">
+                      <span className="text-[#3B5259]">Reported Model Confidence (not measured accuracy)</span>
+                      <span className="text-[#0E4D5C] tabular-nums">{result.confidence}%</span>
+                    </div>
+                    <div className="w-full h-2.5 rounded-full bg-[#D5E0DE] overflow-hidden">
+                      <div className="h-full bg-[#237A3B] rounded-full" style={{ width: `${Math.min(100, Math.max(0, result.confidence))}%` }} />
+                    </div>
+                  </div>
+                ) : (
+                  <p className="text-xs text-[#536B72] italic">No numeric confidence value was returned by the model.</p>
+                )}
+
+                {result.description && (
+                  <div>
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-[#536B72] mb-1">Observed Summary</h3>
+                    <p className="text-sm text-[#0D2026] leading-relaxed">{result.description}</p>
+                  </div>
+                )}
+
+                {/* Recommended Next Steps */}
+                <div className="grid sm:grid-cols-2 gap-4">
+                  <div className="p-4 rounded-xl bg-[#E6F1F3] border border-[#BDD8DC]">
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-[#0E4D5C] mb-1.5">Organic / Cultural Option</h3>
+                    <p className="text-sm text-[#0D2026] leading-relaxed">
+                      {result.treatment?.organic || 'No specific organic recommendation returned. Inspect field and isolate affected foliage.'}
+                    </p>
+                  </div>
+                  <div className="p-4 rounded-xl bg-[#FDF0E5] border border-[#F0C9AA]">
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-[#9A4D16] mb-1.5">Chemical Option (Verify Label & KVK)</h3>
+                    <p className="text-sm text-[#0D2026] leading-relaxed">
+                      {result.treatment?.chemical || 'Consult a qualified agronomist before choosing chemical controls.'}
+                    </p>
+                  </div>
+                </div>
+
+                {result.treatment?.preventive && (
+                  <div className="p-4 rounded-xl bg-white border border-[#D5E0DE]">
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-[#3B5259] mb-1.5">Preventive Next Steps</h3>
+                    <p className="text-sm text-[#3B5259] leading-relaxed">{result.treatment.preventive}</p>
+                  </div>
+                )}
+
+                <div className="flex items-start gap-2 text-xs text-[#7A4F07] bg-[#FBF3DE] border border-[#EED59B] rounded-xl p-3">
+                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                  <span>
+                    {result.disclaimer || 'Preliminary AI guidance only. Always wear appropriate PPE and verify with your local KVK before spraying.'}
+                  </span>
+                </div>
+
+                {/* Feedback & actions */}
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#E3ECEB]">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs text-[#536B72]">Helpful?</span>
+                    <DSButton
+                      size="sm"
+                      variant={feedbackSent === 'helpful' ? 'primary' : 'outline'}
+                      onClick={() => handleFeedback('helpful')}
+                      disabled={Boolean(feedbackSent)}
+                    >
+                      <ThumbsUp className="w-3.5 h-3.5" /> Yes
+                    </DSButton>
+                    <DSButton
+                      size="sm"
+                      variant={feedbackSent === 'inaccurate' ? 'danger' : 'outline'}
+                      onClick={() => handleFeedback('inaccurate')}
+                      disabled={Boolean(feedbackSent)}
+                    >
+                      <ThumbsDown className="w-3.5 h-3.5" /> Needs Review
+                    </DSButton>
+                    {feedbackSent && <CheckCircle2 className="w-4 h-4 text-[#237A3B]" />}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <DSButton size="sm" variant="ghost" onClick={clearSelection}>
+                      <RefreshCw className="w-3.5 h-3.5" /> New Scan
+                    </DSButton>
+                    <Link href="/dashboard/calendar">
+                      <DSButton size="sm" variant="secondary">Schedule Follow-up</DSButton>
+                    </Link>
+                  </div>
+                </div>
+              </div>
+            )}
+          </DSCardContent>
+        </DSCard>
+      </div>
+    </div>
+  );
 }

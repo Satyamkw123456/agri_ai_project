@@ -1,11 +1,9 @@
 const express = require('express');
-const { PrismaClient } = require('@prisma/client');
 const { z } = require('zod');
+const { prisma } = require('../lib/prisma');
 
 const router = express.Router();
-const prisma = new PrismaClient();
 
-// GET /api/stats -> return all ImpactStat records
 router.get('/stats', async (req, res, next) => {
   try {
     const stats = await prisma.impactStat.findMany();
@@ -15,7 +13,6 @@ router.get('/stats', async (req, res, next) => {
   }
 });
 
-// GET /api/solutions -> return all Solution records
 router.get('/solutions', async (req, res, next) => {
   try {
     const solutions = await prisma.solution.findMany();
@@ -25,12 +22,9 @@ router.get('/solutions', async (req, res, next) => {
   }
 });
 
-// GET /api/solutions/:slug -> return single Solution by slug
 router.get('/solutions/:slug', async (req, res, next) => {
   try {
-    const solution = await prisma.solution.findUnique({
-      where: { slug: req.params.slug }
-    });
+    const solution = await prisma.solution.findUnique({ where: { slug: req.params.slug } });
     if (!solution) return res.status(404).json({ error: 'Solution not found' });
     res.json(solution);
   } catch (err) {
@@ -38,30 +32,27 @@ router.get('/solutions/:slug', async (req, res, next) => {
   }
 });
 
-// GET /api/features -> return all active AiFeature records
 router.get('/features', async (req, res, next) => {
   try {
-    const features = await prisma.aiFeature.findMany({
-      where: { isActive: true }
-    });
+    const features = await prisma.aiFeature.findMany({ where: { isActive: true } });
     res.json(features);
   } catch (err) {
     next(err);
   }
 });
 
-// GET /api/impact -> return ImpactStat + Testimonial records combined
 router.get('/impact', async (req, res, next) => {
   try {
-    const stats = await prisma.impactStat.findMany();
-    const testimonials = await prisma.testimonial.findMany();
+    const [stats, testimonials] = await Promise.all([
+      prisma.impactStat.findMany(),
+      prisma.testimonial.findMany(),
+    ]);
     res.json({ stats, testimonials });
   } catch (err) {
     next(err);
   }
 });
 
-// GET /api/team -> return all TeamMember records
 router.get('/team', async (req, res, next) => {
   try {
     const team = await prisma.teamMember.findMany();
@@ -71,28 +62,57 @@ router.get('/team', async (req, res, next) => {
   }
 });
 
-// POST /api/contact -> validate and save ContactSubmission
+// Public published CMS content (FAQs, help, advisories, articles)
+router.get('/content', async (req, res, next) => {
+  try {
+    const { type } = req.query;
+    const items = await prisma.contentItem.findMany({
+      where: {
+        status: 'published',
+        ...(type && { type: String(type) }),
+      },
+      orderBy: [{ publishedAt: 'desc' }, { updatedAt: 'desc' }],
+      take: 50,
+    });
+    res.json({ items });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Public published government schemes summary
+router.get('/schemes/public', async (req, res, next) => {
+  try {
+    const schemes = await prisma.governmentScheme.findMany({
+      where: { status: 'published' },
+      orderBy: { updatedAt: 'desc' },
+      take: 50,
+    });
+    res.json({ schemes });
+  } catch (err) {
+    next(err);
+  }
+});
+
 const contactSchema = z.object({
-  name: z.string().min(2, "Name must be at least 2 characters long"),
-  email: z.string().email("Invalid email address"),
-  phone: z.string().min(10, "Phone number must be at least 10 characters long"),
-  message: z.string().min(10, "Message must be at least 10 characters long")
+  name: z.string().trim().min(2, 'Name must be at least 2 characters long').max(120),
+  email: z.string().trim().email('Invalid email address').max(150),
+  phone: z.string().trim().min(10, 'Phone number must be at least 10 characters long').max(20),
+  message: z.string().trim().min(10, 'Message must be at least 10 characters long').max(2000),
 });
 
 router.post('/contact', async (req, res, next) => {
   try {
-    // Validate request body
     const validatedData = contactSchema.parse(req.body);
-    
-    // Save to DB
-    const submission = await prisma.contactSubmission.create({
-      data: validatedData
+    const submission = await prisma.contactSubmission.create({ data: validatedData });
+    res.status(201).json({
+      success: true,
+      message: 'Contact submission saved successfully',
+      data: { id: submission.id, status: submission.status, submittedAt: submission.submittedAt },
     });
-    
-    res.status(201).json({ success: true, message: "Contact submission saved successfully", data: submission });
   } catch (err) {
     if (err instanceof z.ZodError) {
-      return res.status(400).json({ error: "Validation Failed", details: err.issues });
+      return res.status(400).json({ error: 'Validation Failed', details: err.issues });
     }
     next(err);
   }

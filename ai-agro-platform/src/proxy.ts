@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 
-export function proxy(request: NextRequest) {
+export function proxy(_request: NextRequest) {
+  void _request;
   // Check if we have an access token in the cookies or if the frontend sends it
   // Since we are storing tokens in localStorage (client-side), we can't reliably check them in standard middleware
   // Next.js middleware runs on the Edge, so it doesn't have access to localStorage.

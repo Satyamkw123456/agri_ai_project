@@ -1,0 +1,88 @@
+name: Android APK Build (Cloud-Connected)
+
+on:
+  workflow_dispatch:
+    inputs:
+      apk_env:
+        description: "Target APK environment (staging or production)"
+        required: true
+        default: staging
+        type: choice
+        options:
+          - staging
+          - production
+      api_url:
+        description: "Live HTTPS backend API URL (e.g. https://satyam-agrotech-api.onrender.com/api)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  backend-verify:
+    name: Verify Backend Unit Tests & Live Health
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ai-agro-backend/package-lock.json
+      - working-directory: ai-agro-backend
+        run: |
+          npm ci
+          npx prisma generate
+          npm run test:unit
+      - name: Verify Live HTTPS Backend /health and /ready
+        env:
+          LIVE_API_URL: ${{ inputs.api_url }}
+        run: |
+          node -e '
+            const u = new URL(process.env.LIVE_API_URL);
+            if (u.protocol !== "https:") throw new Error("API URL must use HTTPS");
+            if (/^(localhost|127\.0\.0\.1|10\.|192\.168\.|172\.(1[6-9]|2\d|3[0-1])\.)/.test(u.hostname)) {
+              throw new Error("Refusing private/localhost URL for shareable APK");
+            }
+          '
+          BASE="${LIVE_API_URL%/}"
+          curl -sf --max-time 65 "$BASE/health" | tee health.json
+          curl -sf --max-time 65 "$BASE/ready" | tee ready.json
+
+  build-apk:
+    name: Capacitor Export & Android APK Build
+    needs: [backend-verify]
+    runs-on: ubuntu-latest
+    env:
+      APK_ENV: ${{ inputs.apk_env }}
+      NEXT_PUBLIC_API_URL: ${{ inputs.api_url }}
+      NEXT_PUBLIC_APP_MODE: farmer
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ai-agro-platform/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: android-actions/setup-android@v3
+      - working-directory: ai-agro-platform
+        run: |
+          npm ci
+          npm run lint
+          npx tsc --noEmit
+          node scripts/build-mobile.mjs --env=${{ inputs.apk_env }}
+          npx cap sync android
+      - name: Assemble Android Debug APK (Testing)
+        working-directory: ai-agro-platform/android
+        run: ./gradlew assembleDebug --no-daemon
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: satyam-agrotech-${{ inputs.apk_env }}-apk
+          path: ai-agro-platform/android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 14

@@ -1,0 +1,33 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend-worker
+  namespace: agri-ai
+spec:
+  # Always keep worker at 1 replica so Agmarknet cron never runs duplicate fetches
+  replicas: 1
+  selector:
+    matchLabels:
+      app: backend-worker
+  template:
+    metadata:
+      labels:
+        app: backend-worker
+    spec:
+      containers:
+        - name: worker
+          image: agri-ai-backend:local
+          imagePullPolicy: IfNotPresent
+          command: ["node", "worker.js"]
+          envFrom:
+            - configMapRef:
+                name: agri-ai-config
+            - secretRef:
+                name: agri-ai-secrets
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "128Mi"
+            limits:
+              cpu: "250m"
+              memory: "256Mi"
