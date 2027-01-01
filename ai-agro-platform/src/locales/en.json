@@ -1,0 +1,476 @@
+{
+  "brand": {
+    "name": "Satyam Agrotech",
+    "farmerApp": "Farmer App",
+    "tagline": "Practical agricultural intelligence for Indian farmers"
+  },
+  "common": {
+    "save": "Save",
+    "cancel": "Cancel",
+    "delete": "Delete",
+    "edit": "Edit",
+    "close": "Close",
+    "retry": "Retry",
+    "confirm": "Confirm",
+    "back": "Back",
+    "next": "Next",
+    "prev": "Prev",
+    "search": "Search",
+    "loading": "Loading...",
+    "all": "All",
+    "optional": "Optional",
+    "viewAll": "View All",
+    "signIn": "Sign In",
+    "signOut": "Sign Out",
+    "getStarted": "Get Started",
+    "more": "More",
+    "yes": "Yes",
+    "no": "No",
+    "notConfigured": "Not Configured",
+    "unavailable": "Unavailable",
+    "updated": "Last updated",
+    "source": "Source",
+    "offline": "Offline",
+    "online": "Online",
+    "installApp": "Install App",
+    "unsavedWarning": "You have unsaved changes. Leave without saving?"
+  },
+  "navbar": {
+    "home": "Home",
+    "solutions": "Solutions",
+    "features": "Features",
+    "impact": "Approach",
+    "about": "About",
+    "help": "Help",
+    "contact": "Contact",
+    "privacy": "Privacy Policy",
+    "terms": "Terms of Use",
+    "getStarted": "Get Started",
+    "dashboard": "Dashboard",
+    "openMenu": "Open menu",
+    "closeMenu": "Close menu"
+  },
+  "hero": {
+    "badge": "Built for Indian Smallholder Farmers & Agronomists",
+    "title": "Smarter Farming",
+    "titleHighlight": "Starts Here",
+    "subtitle": "Make better-informed field decisions with AI-assisted crop screening, location-based weather forecasts, organized farm records, smart crop calendars, and transparent mandi market data — available in English, हिन्दी, and मराठी.",
+    "cta": "Get Started",
+    "secondaryCta": "Sign In",
+    "exploreFeatures": "Explore Features"
+  },
+  "services": {
+    "title": "Our Smart Services",
+    "disease": { "title": "Crop Disease Screening", "desc": "Preliminary screening guidance from a clear leaf photo." },
+    "market": { "title": "Market Price Insights", "desc": "Reported mandi rates with source and freshness labels." },
+    "weather": { "title": "Weather & Alerts", "desc": "Location-based forecasts and wind-aware spray guidance." },
+    "expert": { "title": "Kisan AI Advisor", "desc": "Multilingual chat grounded in your saved farm records." }
+  },
+  "about": {
+    "title": "About Satyam Agrotech",
+    "desc": "Practical technology for everyday Indian farming.",
+    "cta": "Read Our Story",
+    "mission": {
+      "title": "Our Mission",
+      "desc": "To empower every Indian farmer with accessible, trustworthy tools that organize farm decisions across every season."
+    },
+    "vision": {
+      "title": "Our Vision",
+      "desc": "A sustainable agricultural ecosystem where farmers own clear records and transparent guidance."
+    },
+    "teamTitle": "Core Team",
+    "members": {
+      "ceo": "Satyam Wagaskar",
+      "ceoRole": "Founder & Head of AI",
+      "cto": "Chetan Gawali",
+      "ctoRole": "Agronomy & Product Engineering",
+      "expert": "Dr. Yash Mohare",
+      "expertRole": "Agricultural Advisor"
+    }
+  },
+  "contact": {
+    "title": "Contact Us",
+    "desc": "Get in touch with us for any queries or support.",
+    "form": {
+      "name": "Full Name",
+      "email": "Email Address",
+      "phone": "Phone Number",
+      "message": "Message",
+      "submit": "Send Message"
+    },
+    "info": {
+      "address": "Address",
+      "email": "Email",
+      "phone": "Phone"
+    }
+  },
+  "auth": {
+    "login": {
+      "title": "Sign In",
+      "subtitle": "Access your farmer workspace.",
+      "otpTab": "Mobile OTP",
+      "passwordTab": "Email / Password",
+      "phone": "Mobile Number",
+      "otp": "Enter 6-Digit OTP",
+      "sendOtp": "Send 6-Digit OTP",
+      "verify": "Verify & Sign In",
+      "noAccount": "New farmer?",
+      "register": "Create Account"
+    },
+    "register": {
+      "title": "Create Farmer Account",
+      "name": "Full Name",
+      "phone": "Mobile Number",
+      "email": "Email Address",
+      "password": "Password (min. 8 characters)",
+      "state": "State",
+      "farmSize": "Farm Size (Acres)",
+      "location": "District / City",
+      "submit": "Create Account",
+      "privacyNote": "By creating an account, you agree to our Terms and Privacy Policy."
+    }
+  },
+  "dashboard": {
+    "welcome": "Namaste, {{name}}",
+    "workspaceLabel": "Farmer Workspace",
+    "selectFarm": "Select active farm",
+    "addFirstFarm": "+ Add your first farm",
+    "weatherSnapshot": "Weather Snapshot",
+    "todayTasks": "Today's Tasks",
+    "upcomingTasks": "Upcoming Tasks",
+    "importantAlerts": "Important Alerts",
+    "selectedFarmSummary": "Selected Farm Summary",
+    "recentScans": "Recent Crop Scans",
+    "activityTimeline": "Farm Activity Timeline",
+    "yieldStatus": "Yield Estimate Status",
+    "marketSnapshot": "Market Snapshot",
+    "needsRecalc": "Needs Recalculation",
+    "quickActions": {
+      "scanCrop": "Scan Crop",
+      "addTask": "Add Task",
+      "askAi": "Ask Kisan AI",
+      "recordIrrigation": "Record Irrigation",
+      "recordFertilizer": "Record Fertilizer",
+      "recordSoil": "Record Soil Test",
+      "viewMap": "View Farm Map"
+    },
+    "groups": {
+      "overview": "Overview",
+      "planning": "Farm Planning",
+      "intelligence": "Intelligence"
+    },
+    "nav": {
+      "home": "Home",
+      "farms": "My Farms",
+      "cropAi": "Crop AI",
+      "scanShort": "Scan",
+      "scanHistory": "Scan History",
+      "advisor": "Kisan AI Advisor",
+      "advisorShort": "Advisor",
+      "calendar": "Calendar",
+      "yield": "Yield Estimator",
+      "fertilizer": "Fertilizer & Soil",
+      "pest": "Pest Monitoring",
+      "weather": "Weather",
+      "market": "Market Prices",
+      "schemes": "Govt Schemes",
+      "settings": "Settings",
+      "more": "More",
+      "crops": "My Crops"
+    },
+    "weather": {
+      "title": "Weather Today",
+      "temp": "Temperature",
+      "humidity": "Humidity"
+    },
+    "scans": {
+      "title": "Recent Scans",
+      "healthy": "Healthy",
+      "disease": "Issue Detected",
+      "viewAll": "View All"
+    },
+    "empty": {
+      "noFarms": "No farms registered yet",
+      "noFarmsDesc": "Add your first field plot so weather, records, and advisories use your real farm details.",
+      "noScans": "No crop scans yet",
+      "noScansDesc": "Upload or capture a clear leaf photo to store your first screening result.",
+      "noTasks": "No upcoming tasks scheduled",
+      "noTasksDesc": "Create irrigation, sowing, fertilizer, or harvest reminders — or speak a task using voice.",
+      "noActivities": "No recent farm records yet",
+      "noActivitiesDesc": "Soil tests, fertilizer logs, irrigation logs, and crop updates will appear here in one connected timeline."
+    },
+    "ai": {
+      "disease": {
+        "title": "Crop AI Disease Screening",
+        "upload": "Upload Photo",
+        "camera": "Use Camera",
+        "analyzing": "Analyzing Leaf Image...",
+        "result": "Screening Result",
+        "cure": "Recommended Next Steps",
+        "confidence": "Model Confidence",
+        "disclaimer": "AI predictions are preliminary screening guidance only — not confirmed diagnoses. Confirm consequential treatments with your local Krishi Vigyan Kendra (KVK)."
+      },
+      "fertilizer": {
+        "title": "Fertilizer & Soil Planning",
+        "nitrogen": "Nitrogen (N)",
+        "phosphorus": "Phosphorus (P)",
+        "potassium": "Potassium (K)",
+        "soilType": "Soil Type",
+        "crop": "Crop to Grow",
+        "calculate": "Calculate Plan",
+        "recommendation": "Recommended Fertilizer",
+        "soils": { "clay": "Clay", "sandy": "Sandy", "loam": "Loamy", "black": "Black" }
+      }
+    },
+    "market": {
+      "title": "Market & Mandi Prices",
+      "search": "Search Crop or Mandi",
+      "table": { "crop": "Crop", "mandi": "Mandi", "price": "Price (₹/Qtl)", "change": "Change" },
+      "chart": { "title": "Reported Modal Price Comparison (₹/Quintal)" }
+    },
+    "weatherPage": {
+      "pageTitle": "Weather Intelligence",
+      "current": "Current Weather",
+      "forecast": "5-Day Forecast",
+      "alerts": "Weather Alerts",
+      "wind": "Wind Speed",
+      "humidity": "Humidity",
+      "pressure": "Pressure",
+      "alertTitle": "Alert"
+    }
+  },
+  "farms": {
+    "title": "My Farms & Field Mapping",
+    "subtitle": "Pin your plot, view satellite imagery, draw or edit field boundaries, and manage manual soil, fertilizer, and irrigation logs.",
+    "layers": {
+      "standard": "Standard Map",
+      "satellite": "Satellite",
+      "satelliteLabels": "Satellite + Labels"
+    },
+    "controls": {
+      "searchPlaceholder": "Search village, taluka, or district...",
+      "find": "Find",
+      "myGps": "My GPS",
+      "dropPin": "Drop Pin",
+      "drawBoundary": "Draw Boundary",
+      "editBoundary": "Editing Mode",
+      "undo": "Undo Point",
+      "clear": "Clear Boundary",
+      "saveFarm": "Save Farm Plot",
+      "saveChanges": "Save Changes"
+    },
+    "units": {
+      "acres": "Acres",
+      "hectares": "Hectares",
+      "guntha": "Guntha"
+    },
+    "records": {
+      "soil": "Soil Records",
+      "fertilizer": "Fertilizer Records",
+      "irrigation": "Irrigation Records",
+      "cropCycles": "Crop Cycles & Harvest",
+      "timeline": "Activity Timeline"
+    }
+  },
+  "calendar": {
+    "title": "Smart Farming Calendar",
+    "subtitle": "Schedule irrigation, fertilizer, sowing, scouting, and harvest tasks — by typing or speaking in English, Hindi, or Marathi.",
+    "voiceTask": "Voice Task",
+    "smartSuggestions": "Smart Suggestions",
+    "addEvent": "Add Event",
+    "month": "Month",
+    "week": "Week",
+    "agenda": "Agenda",
+    "voicePreviewTitle": "Review Voice Task Before Saving",
+    "confirmSave": "Confirm & Save Task",
+    "duplicateWarning": "Possible duplicate task found on this date"
+  },
+  "voice": {
+    "start": "Voice",
+    "stop": "Stop",
+    "noMic": "No Mic",
+    "listening": "Listening ({{locale}})...",
+    "processing": "Processing speech...",
+    "listen": "Listen",
+    "stopSpeaking": "Stop",
+    "noMatchingVoice": "No {{language}} voice is installed on this device. Reading is disabled to avoid speaking in the wrong accent.",
+    "permissionDenied": "Microphone permission was denied. Allow microphone access in browser settings or type instead.",
+    "noSpeech": "No speech detected. Tap the microphone and speak clearly.",
+    "networkError": "Voice recognition needs an active internet connection. Please type your text instead.",
+    "unsupported": "Voice input is not supported in this browser. Please type instead.",
+    "previewTitle": "Review Transcript",
+    "useText": "Use Text",
+    "retry": "Speak Again"
+  },
+  "offline": {
+    "bannerTitle": "Offline mode — AI, weather & live sync require internet",
+    "queued": "{{count}} queued",
+    "savedLocally": "Saved locally",
+    "waitingToSync": "Waiting to sync",
+    "synced": "Synced to server",
+    "syncFailed": "Sync failed — tap Retry",
+    "retrySync": "Retry Sync",
+    "backOnline": "Back online",
+    "syncing": "Back online — syncing queued records...",
+    "fallbackTitle": "You are offline",
+    "fallbackDesc": "Your connection is unavailable right now. Cached pages and locally queued records remain safe on this device and will sync once internet returns."
+  },
+  "settings": {
+    "title": "Profile & Settings",
+    "subtitle": "Manage your personal details, language, measurement units, privacy preferences, and active sessions.",
+    "saveAll": "Save All Preferences",
+    "language": "Preferred Language",
+    "exportData": "Export My Data",
+    "deleteAccount": "Delete Account",
+    "privacyLink": "Read Privacy Policy"
+  },
+  "errors": {
+    "offline": "You are offline. Connect to the internet and try again.",
+    "timeout": "The server is taking longer than expected to respond (it may be waking up). Please try again in a moment.",
+    "serverUnavailable": "Cannot reach the Satyam Agrotech server right now. Please check your internet connection or try again shortly.",
+    "invalidCredentials": "Incorrect email/phone or password.",
+    "sessionExpired": "Your session has expired. Please sign in again.",
+    "duplicateAccount": "An account with this email address or phone number already exists.",
+    "invalidOtp": "The verification code is incorrect. Please check and try again.",
+    "expiredOtp": "This verification code has expired. Please request a new code.",
+    "otpMaxAttempts": "Too many wrong attempts. Please request a new verification code.",
+    "otpRateLimited": "Please wait before requesting another verification code.",
+    "emailDeliveryUnavailable": "Email verification service is not configured on this server right now.",
+    "emailNotVerified": "Please verify your email address before signing in.",
+    "suspended": "This account is suspended. Please contact support.",
+    "serverError": "Something went wrong on our side. Please try again.",
+    "farmerOnlyApk": "Administrator tools are available on the web portal only. Please sign in with a farmer account.",
+    "retry": "Retry"
+  },
+  "launch": {
+    "tagline": "Smart farming, made simple.",
+    "skip": "Skip"
+  },
+  "emailOtp": {
+    "heading": "Check your email",
+    "sentSubtitle": "We sent a verification code to your email address.",
+    "unavailableTitle": "Email verification service unavailable",
+    "unavailableDesc": "No free transactional email sender is configured on this server yet. Your email stays marked as unverified until verified by a real code.",
+    "codeLabel": "6-digit verification code",
+    "pasteBtn": "Paste code",
+    "verifyBtn": "Verify email",
+    "verifyLoginBtn": "Verify & Sign in",
+    "resendBtn": "Resend code",
+    "resendIn": "Resend in {{seconds}}s",
+    "changeEmail": "Change email",
+    "newEmailLabel": "New email address",
+    "saveNewEmail": "Update email",
+    "expiredHint": "Code expired? Request a fresh code below.",
+    "loginOtpSubtitle": "Enter the 6-digit sign-in code sent to {{email}}."
+  },
+  "onboarding": {
+    "stepLabel": "Step {{current}} of {{total}}",
+    "back": "Back",
+    "continue": "Continue",
+    "skip": "Skip",
+    "savedLocally": "Progress saved",
+    "welcome": {
+      "headline": "Your farm, connected.",
+      "subtitle": "Manage your crops, farm records and daily farming tasks in one place.",
+      "getStarted": "Get started",
+      "signIn": "Sign in"
+    },
+    "language": {
+      "heading": "Choose your language",
+      "subtitle": "Select the language you are most comfortable reading.",
+      "enDesc": "English",
+      "hiDesc": "हिन्दी (Hindi)",
+      "mrDesc": "मराठी (Marathi)"
+    },
+    "account": {
+      "heading": "Create your farmer account",
+      "subtitle": "Use your email address and a strong password to keep your farm records safe.",
+      "fullName": "Full name",
+      "fullNamePlaceholder": "Enter your full name",
+      "email": "Email address",
+      "emailPlaceholder": "name@example.com",
+      "password": "Password",
+      "passwordPlaceholder": "At least 8 characters",
+      "confirmPassword": "Confirm password",
+      "confirmPasswordPlaceholder": "Re-enter your password",
+      "reqLength": "At least 8 characters",
+      "reqMatch": "Passwords match",
+      "errName": "Please enter your full name (at least 2 characters).",
+      "errEmail": "Please enter a valid email address.",
+      "errPassword": "Password must be at least 8 characters.",
+      "errConfirm": "Passwords do not match.",
+      "showPassword": "Show password",
+      "hidePassword": "Hide password"
+    },
+    "verify": {
+      "heading": "Check your email",
+      "sentSubtitle": "We sent a verification code to your email address.",
+      "continueUnverified": "Continue for now (unverified)",
+      "verifiedBadge": "Email verified",
+      "unverifiedNote": "Your email address will stay marked unverified until a real code is verified."
+    },
+    "farm": {
+      "heading": "Tell us about your farm",
+      "subtitle": "Share basic plot details so weather and reminders stay relevant. Optional fields can be skipped.",
+      "farmName": "Farm name",
+      "farmNamePlaceholder": "e.g., East Field Plot",
+      "state": "State",
+      "district": "District",
+      "village": "Village",
+      "mainCrop": "Main crop",
+      "cropSearchPlaceholder": "Search crop...",
+      "farmArea": "Farm area",
+      "areaUnit": "Area unit",
+      "useLocation": "Use my location",
+      "locating": "Getting GPS...",
+      "locationFound": "Location saved",
+      "locationDenied": "Location permission denied. You can enter your details manually.",
+      "skipFarm": "Skip for now",
+      "saving": "Saving farm..."
+    },
+    "boundary": {
+      "heading": "Add your farm boundary",
+      "subtitle": "Drawing your field outline helps measure area accurately and place satellite weather directly on your plot.",
+      "drawSatellite": "Draw on satellite map",
+      "drawSatelliteDesc": "Open the map editor to mark your field corners on satellite imagery.",
+      "enterManual": "Enter area manually",
+      "enterManualDesc": "Type your approximate farm area and continue right away.",
+      "doLater": "Do this later",
+      "doLaterDesc": "Go straight to finish setup and draw the boundary whenever convenient.",
+      "manualAreaLabel": "Approximate farm area"
+    },
+    "ready": {
+      "heading": "Your farm workspace is ready",
+      "subtitle": "Open your dashboard to manage your farm and get started.",
+      "openDashboard": "Open dashboard",
+      "savedSummary": "Saved farm details",
+      "noFarmYet": "No farm added yet. You can add your first farm anytime from the Farms tab.",
+      "emailStatusLabel": "Email status",
+      "verified": "Verified",
+      "unverified": "Pending verification",
+      "areaLabel": "Area",
+      "cropLabel": "Main crop",
+      "locationLabel": "Location"
+    }
+  },
+  "otpFlow": {
+    "unavailable": "SMS OTP login is currently unavailable. Please sign in using your email/phone and password.",
+    "resendIn": "Resend OTP in {{seconds}}s",
+    "resend": "Resend OTP",
+    "changeNumber": "Change mobile number",
+    "autoDetectHint": "Enter the 6-digit code sent via SMS. OS autofill is supported when available.",
+    "forgotPassword": "Forgot password?",
+    "resetTitle": "Reset Password",
+    "resetSubtitle": "Verify your registered mobile number with OTP to set a new password.",
+    "sendResetOtp": "Send Reset Code",
+    "newPassword": "New Password (min. 8 characters)",
+    "confirmReset": "Update Password",
+    "resetSuccess": "Your password has been updated. Please sign in with your new password.",
+    "backToLogin": "Back to Sign In"
+  },
+  "cta": {
+    "title": "Ready to organize your farm records?",
+    "desc": "Create your free farmer account, register your first field plot, and track weather, scans, and activities in one place.",
+    "button": "Create Account"
+  }
+}

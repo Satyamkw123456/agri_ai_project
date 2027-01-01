@@ -1,8 +1,33 @@
+# Dependencies
 node_modules/
+
+# Environment & Secrets
 .env
-.DS_Store
+.env.*
+!.env.example
+k8s/02-secret.yaml
+
+# Next.js / Builds
 .next/
+out/
 build/
 dist/
-*.log
+*.tsbuildinfo
 
+# Databases & Local Uploads
+*.db
+*.db-journal
+*.sqlite
+*.sqlite3
+uploads/
+
+# Logs & OS
+*.log
+.DS_Store
+Thumbs.db
+
+# Testing Artifacts
+coverage/
+playwright-report/
+test-results/
+.playwright/

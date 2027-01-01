@@ -1,142 +1,823 @@
-export default function Page() {
+'use client';
+
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import {
+  CalendarDays,
+  Plus,
+  CheckCircle2,
+  Trash2,
+  Edit3,
+  Sparkles,
+  ChevronLeft,
+  ChevronRight,
+  List,
+  Grid,
+  Clock,
+  Mic,
+  AlertTriangle,
+} from 'lucide-react';
+import { clsx } from 'clsx';
+import { useTranslation } from 'react-i18next';
+import { apiService } from '@/services/apiService';
+import { offlineService } from '@/services/offlineService';
+import { useAppSelector } from '@/store/hooks';
+import { useCalendarAI } from '@/hooks/useLiveFeeds';
+import { useFarmerContext } from '@/components/dashboard/FarmerContext';
+import { VoiceInput } from '@/components/ui/VoiceInput';
+import {
+  PageHeader,
+  DSCard,
+  DSCardHeader,
+  DSCardContent,
+  DSButton,
+  Badge,
+  Input,
+  Label,
+  Select,
+  Textarea,
+  Modal,
+  ConfirmDialog,
+  EmptyState,
+  InfoBanner,
+  ErrorBanner,
+  useToast,
+} from '@/components/ui/primitives';
+
+interface CalendarEvent {
+  id: string;
+  title: string;
+  farmId?: string | null;
+  crop?: string | null;
+  activityType: string;
+  description?: string | null;
+  startAt: string;
+  status: 'pending' | 'completed' | 'cancelled';
+  isAiSuggested?: boolean;
+  recurrence?: string | null;
+  farm?: { id: string; name: string } | null;
+}
+
+const ACTIVITY_TYPES = [
+  { value: 'sowing', label: 'Sowing' },
+  { value: 'irrigation', label: 'Irrigation' },
+  { value: 'soil_test', label: 'Soil Testing' },
+  { value: 'fertilizer', label: 'Fertilizer' },
+  { value: 'inspection', label: 'Crop Inspection' },
+  { value: 'harvest', label: 'Harvest' },
+  { value: 'other', label: 'Other Task' },
+];
+
+export default function SmartCalendarPage() {
+  const { t, i18n } = useTranslation();
+  const { user } = useAppSelector((s) => s.auth);
+  const { farms, selectedFarmId } = useFarmerContext();
+  const { notify } = useToast();
+  const { data: suggestion, loading: genLoading, error: genError, generateCalendar } = useCalendarAI();
+  const activeLang = (i18n.language || user?.language || 'en').slice(0, 2);
+
+  const [view, setView] = useState<'month' | 'week' | 'agenda'>('month');
+  const [cursor, setCursor] = useState(() => new Date());
+  const [events, setEvents] = useState<CalendarEvent[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const [filterFarm, setFilterFarm] = useState('');
+  const [filterType, setFilterType] = useState('');
+  const [filterCrop, setFilterCrop] = useState('');
+
+  // Voice-to-Calendar review state (never silently saves uncertain speech!)
+  const [voiceModalOpen, setVoiceModalOpen] = useState(false);
+  const [voiceText, setVoiceText] = useState('');
+  const [voiceParsing, setVoiceParsing] = useState(false);
+  const [voicePreview, setVoicePreview] = useState<{
+    title: string;
+    activityType: string;
+    date: string;
+    time: string;
+    farmId: string;
+    crop: string;
+    notes: string;
+    confidence: number;
+    clarificationQuestions: string[];
+    possibleDuplicates: Array<{ id: string; title: string; startAt: string }>;
+  } | null>(null);
+
+  // CRUD Modal state
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editing, setEditing] = useState<CalendarEvent | null>(null);
+  const [deleteId, setDeleteId] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [form, setForm] = useState({
+    title: '',
+    farmId: '',
+    crop: '',
+    activityType: 'irrigation',
+    startAt: new Date().toISOString().slice(0, 10),
+    time: '08:00',
+    description: '',
+    recurrence: 'none',
+    isAiSuggested: false,
+    source: 'manual',
+  });
+
+  const handleParseVoice = async (rawTranscript: string) => {
+    const cleaned = rawTranscript.trim();
+    if (!cleaned) return;
+    setVoiceText(cleaned);
+    setVoiceParsing(true);
+    try {
+      const res = (await apiService.parseVoiceCalendarTask(cleaned, activeLang)) as {
+        preview: {
+          title: string;
+          activityType: string;
+          date: string;
+          time: string;
+          farmId: string | null;
+          crop: string | null;
+          notes: string;
+          confidence: number;
+          clarificationQuestions: string[];
+        };
+        possibleDuplicates: Array<{ id: string; title: string; startAt: string }>;
+      };
+      setVoicePreview({
+        title: res.preview.title || cleaned.slice(0, 80),
+        activityType: res.preview.activityType || 'other',
+        date: res.preview.date || new Date().toISOString().slice(0, 10),
+        time: res.preview.time || '08:00',
+        farmId: res.preview.farmId || selectedFarmId || '',
+        crop: res.preview.crop || '',
+        notes: res.preview.notes || cleaned,
+        confidence: res.preview.confidence ?? 0.5,
+        clarificationQuestions: res.preview.clarificationQuestions || [],
+        possibleDuplicates: res.possibleDuplicates || [],
+      });
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Unable to parse voice task.', 'error');
+    } finally {
+      setVoiceParsing(false);
+    }
+  };
+
+  const confirmVoiceSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!voicePreview || !voicePreview.title.trim()) return;
+    setSaving(true);
+    const payload = {
+      title: voicePreview.title.trim(),
+      farmId: voicePreview.farmId || null,
+      crop: voicePreview.crop.trim() || null,
+      activityType: voicePreview.activityType,
+      description: voicePreview.notes.trim() || null,
+      startAt: new Date(`${voicePreview.date}T${voicePreview.time || '08:00'}:00+05:30`).toISOString(),
+      allDay: false,
+      source: 'voice',
+      timezone: 'Asia/Kolkata',
+    };
+    try {
+      if (!navigator.onLine && user?.id) {
+        await offlineService.queueJsonMutation({
+          userId: user.id,
+          type: 'CALENDAR_EVENT',
+          endpoint: '/calendar/events',
+          label: `Voice task: ${payload.title}`,
+          payload,
+        });
+        notify(t('offline.savedLocally', 'Saved locally — waiting to sync.'), 'warning');
+      } else {
+        await apiService.createCalendarEvent(payload);
+        notify('Voice task saved to your calendar.', 'success');
+        await loadEvents();
+      }
+      setVoiceModalOpen(false);
+      setVoicePreview(null);
+      setVoiceText('');
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Could not save voice task.', 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  // Smart Suggestions form (FIXED: sowingDate typo corrected!)
+  const [aiOpen, setAiOpen] = useState(false);
+  const [aiForm, setAiForm] = useState({
+    crop: 'Wheat',
+    sowingDate: new Date().toISOString().slice(0, 10),
+    region: 'Maharashtra',
+  });
+
+  const loadEvents = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = (await apiService.getCalendarEvents({
+        farmId: filterFarm || undefined,
+        activityType: filterType || undefined,
+        crop: filterCrop || undefined,
+      })) as { events: CalendarEvent[] };
+      setEvents(res.events || []);
+      setError(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to load calendar events.');
+    } finally {
+      setLoading(false);
+    }
+  }, [filterFarm, filterType, filterCrop]);
+
+  useEffect(() => {
+    loadEvents();
+  }, [loadEvents]);
+
+  const openCreate = (defaultDate?: string, prefill?: Partial<typeof form>) => {
+    setEditing(null);
+    setForm({
+      title: prefill?.title || '',
+      farmId: prefill?.farmId || selectedFarmId || '',
+      crop: prefill?.crop || '',
+      activityType: prefill?.activityType || 'irrigation',
+      startAt: defaultDate || new Date().toISOString().slice(0, 10),
+      time: prefill?.time || '08:00',
+      description: prefill?.description || '',
+      recurrence: 'none',
+      isAiSuggested: Boolean(prefill?.isAiSuggested),
+      source: prefill?.source || (prefill?.isAiSuggested ? 'ai_suggested' : 'manual'),
+    });
+    setModalOpen(true);
+  };
+
+  const openEdit = (ev: CalendarEvent) => {
+    setEditing(ev);
+    const dt = new Date(ev.startAt);
+    setForm({
+      title: ev.title,
+      farmId: ev.farmId || '',
+      crop: ev.crop || '',
+      activityType: ev.activityType || 'other',
+      startAt: dt.toISOString().slice(0, 10),
+      time: `${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(2, '0')}`,
+      description: ev.description || '',
+      recurrence: ev.recurrence || 'none',
+      isAiSuggested: Boolean(ev.isAiSuggested),
+      source: 'manual',
+    });
+    setModalOpen(true);
+  };
+
+  const saveEvent = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      const payload = {
+        title: form.title,
+        farmId: form.farmId || null,
+        crop: form.crop || null,
+        activityType: form.activityType,
+        description: form.description || null,
+        recurrence: form.recurrence,
+        isAiSuggested: form.isAiSuggested,
+        source: form.source,
+        startAt: new Date(`${form.startAt}T${form.time || '08:00'}:00+05:30`).toISOString(),
+        timezone: 'Asia/Kolkata',
+      };
+      if (editing) {
+        await apiService.updateCalendarEvent(editing.id, payload);
+        notify('Task updated.', 'success');
+      } else if (!navigator.onLine && user?.id) {
+        await offlineService.queueJsonMutation({
+          userId: user.id,
+          type: 'CALENDAR_EVENT',
+          endpoint: '/calendar/events',
+          label: `Task: ${payload.title}`,
+          payload,
+        });
+        notify(t('offline.savedLocally', 'Saved locally — waiting to sync.'), 'warning');
+      } else {
+        await apiService.createCalendarEvent(payload);
+        notify('Task saved to calendar.', 'success');
+      }
+      setModalOpen(false);
+      loadEvents();
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Failed to save event.', 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const toggleStatus = async (ev: CalendarEvent) => {
+    const next = ev.status === 'completed' ? 'pending' : 'completed';
+    try {
+      await apiService.updateCalendarEvent(ev.id, { status: next });
+      loadEvents();
+    } catch {
+      notify('Could not update status.', 'error');
+    }
+  };
+
+  const confirmDelete = async () => {
+    if (!deleteId) return;
+    try {
+      await apiService.deleteCalendarEvent(deleteId);
+      notify('Event deleted.', 'success');
+      loadEvents();
+    } catch {
+      notify('Failed to delete event.', 'error');
+    } finally {
+      setDeleteId(null);
+    }
+  };
+
+  // Month grid calculation
+  const monthDays = useMemo(() => {
+    const year = cursor.getFullYear();
+    const month = cursor.getMonth();
+    const firstDay = new Date(year, month, 1);
+    const startWeekday = firstDay.getDay();
+    const totalDays = new Date(year, month + 1, 0).getDate();
+    const cells: Array<{ date: Date | null; key: string }> = [];
+    for (let i = 0; i < startWeekday; i++) cells.push({ date: null, key: `pad-${i}` });
+    for (let d = 1; d <= totalDays; d++) {
+      const dt = new Date(year, month, d);
+      cells.push({ date: dt, key: dt.toISOString().slice(0, 10) });
+    }
+    return cells;
+  }, [cursor]);
+
+  const weekDays = useMemo(() => {
+    const start = new Date(cursor);
+    start.setDate(cursor.getDate() - cursor.getDay());
+    return Array.from({ length: 7 }, (_, i) => {
+      const dt = new Date(start);
+      dt.setDate(start.getDate() + i);
+      return dt;
+    });
+  }, [cursor]);
+
+  const eventsByDay = (dateKey: string) =>
+    events.filter((e) => new Date(e.startAt).toISOString().slice(0, 10) === dateKey);
+
   return (
-    <main className="grow flex flex-col md:flex-row px-margin-mobile md:px-margin-desktop py-xl gap-gutter">
-{/*  Left Column: Gantt Chart Area  */}
-<section className="grow flex flex-col gap-lg">
-{/*  Context Header  */}
-<div className="flex justify-between items-end">
-<div>
-<h2 className="font-headline-lg text-headline-lg text-primary">Winter Wheat 2024</h2>
-<p className="font-body-md text-body-md text-on-surface-variant mt-xs">Field Alpha • Projected Harvest: Mid-July</p>
-</div>
-<div className="flex gap-sm">
-<button className="bg-surface-container-high text-on-surface-variant px-sm py-xs rounded-lg font-label-md text-label-md flex items-center gap-xs border border-outline-variant/50 hover:bg-surface-variant transition-colors">
-<span className="material-symbols-outlined text-[18px]">calendar_month</span>
-                        Export
-                    </button>
-<button className="bg-[#D4742C] text-white px-lg py-sm rounded-xl font-label-md text-label-md shadow-sm hover:bg-[#b86122] transition-colors">
-                        Add Phase
-                    </button>
-</div>
-</div>
-{/*  Gantt Chart Container  */}
-<div className="bg-white rounded-2xl shadow-[0px_4px_20px_rgba(27,67,50,0.08)] p-lg grow flex flex-col relative overflow-hidden border border-outline-variant/20">
-{/*  Timeline Header  */}
-<div className="grid grid-cols-6 gap-xs border-b border-[#E5E7EB] pb-sm mb-sm sticky top-0 bg-white/90 backdrop-blur-sm z-10">
-<div className="font-label-sm text-label-sm text-on-surface-variant text-center">March</div>
-<div className="font-label-sm text-label-sm text-on-surface-variant text-center">April</div>
-<div className="font-label-sm text-label-sm text-on-surface-variant text-center">May</div>
-<div className="font-label-sm text-label-sm text-on-surface-variant text-center">June</div>
-<div className="font-label-sm text-label-sm text-on-surface-variant text-center">July</div>
-<div className="font-label-sm text-label-sm text-on-surface-variant text-center">August</div>
-</div>
-{/*  Chart Rows  */}
-<div className="relative grow flex flex-col gap-sm overflow-y-auto">
-{/*  Grid Lines (Background)  */}
-<div className="absolute inset-0 grid grid-cols-6 pointer-events-none">
-<div className="border-r border-[#E5E7EB] h-full"></div>
-<div className="border-r border-[#E5E7EB] h-full"></div>
-<div className="border-r border-[#E5E7EB] h-full"></div>
-<div className="border-r border-[#E5E7EB] h-full"></div>
-<div className="border-r border-[#E5E7EB] h-full"></div>
-<div className="h-full"></div>
-</div>
-{/*  Row 1: Sowing  */}
-<div className="relative h-12 flex items-center z-10 group cursor-pointer hover:bg-surface-container/50 rounded-lg transition-colors px-xs">
-<div className="absolute left-0 w-1/6 bg-primary-container text-on-primary-container h-8 rounded-full flex items-center px-sm shadow-sm group-hover:scale-[1.02] transition-transform">
-<span className="font-label-md text-label-md truncate">Preparation &amp; Sowing</span>
-</div>
-</div>
-{/*  Row 2: Vegetative Growth  */}
-<div className="relative h-12 flex items-center z-10 group cursor-pointer hover:bg-surface-container/50 rounded-lg transition-colors px-xs">
-<div className="absolute left-[16.66%] w-2/6 bg-secondary text-on-secondary h-8 rounded-full flex items-center px-sm shadow-sm group-hover:scale-[1.02] transition-transform">
-<span className="font-label-md text-label-md truncate">Vegetative Phase</span>
-</div>
-{/*  Milestone  */}
-<div className="absolute left-[33%] w-4 h-4 bg-tertiary-container rounded-full border-2 border-white shadow-md z-20" title="First N Application"></div>
-</div>
-{/*  Row 3: Heading  */}
-<div className="relative h-12 flex items-center z-10 group cursor-pointer hover:bg-surface-container/50 rounded-lg transition-colors px-xs">
-<div className="absolute left-[50%] w-[16.66%] bg-surface-tint text-on-primary h-8 rounded-full flex items-center px-sm shadow-sm group-hover:scale-[1.02] transition-transform">
-<span className="font-label-md text-label-md truncate">Heading / Flowering</span>
-</div>
-</div>
-{/*  Row 4: Ripening  */}
-<div className="relative h-12 flex items-center z-10 group cursor-pointer hover:bg-surface-container/50 rounded-lg transition-colors px-xs">
-<div className="absolute left-[66.66%] w-[16.66%] bg-[#D4742C] text-white h-8 rounded-full flex items-center px-sm shadow-sm group-hover:scale-[1.02] transition-transform opacity-60 border-2 border-dashed border-[#D4742C]" style={{ backgroundColor: "transparent" }}>
-<span className="font-label-md text-label-md truncate text-[#D4742C]">Ripening (Projected)</span>
-</div>
-</div>
-{/*  Row 5: Harvest  */}
-<div className="relative h-12 flex items-center z-10 group cursor-pointer hover:bg-surface-container/50 rounded-lg transition-colors px-xs">
-<div className="absolute left-[83.33%] w-[16.66%] bg-outline-variant text-on-surface-variant h-8 rounded-full flex items-center px-sm shadow-sm group-hover:scale-[1.02] transition-transform opacity-40">
-<span className="font-label-md text-label-md truncate">Harvest</span>
-</div>
-</div>
-{/*  Current Date Marker  */}
-<div className="absolute top-0 bottom-0 left-[25%] w-px bg-error z-30 pointer-events-none">
-<div className="absolute top-0 -translate-x-1/2 -translate-y-1/2 w-3 h-3 rounded-full bg-error"></div>
-<div className="absolute bottom-0 -translate-x-1/2 translate-y-full font-label-sm text-label-sm text-error bg-white px-xs rounded shadow-sm border border-error/20">Today</div>
-</div>
-</div>
-</div>
-</section>
-{/*  Right Column: Detail Panel  */}
-<aside className="w-full md:w-[320px] lg:w-[380px] shrink-0 flex flex-col gap-lg">
-{/*  Selected Phase Card  */}
-<div className="bg-white rounded-2xl shadow-[0px_4px_20px_rgba(27,67,50,0.08)] p-lg border border-outline-variant/20 relative overflow-hidden">
-{/*  Glassmorphism accent  */}
-<div className="absolute top-0 right-0 w-32 h-32 bg-secondary/10 rounded-full blur-2xl -mr-16 -mt-16 pointer-events-none"></div>
-<div className="flex justify-between items-start mb-md">
-<div>
-<div className="font-label-sm text-label-sm text-secondary uppercase tracking-wider mb-base">Current Phase</div>
-<h3 className="font-headline-md text-headline-md text-primary">Vegetative Phase</h3>
-</div>
-<span className="bg-secondary-container/30 text-on-secondary-container px-sm py-base rounded-full font-label-sm text-label-sm border border-secondary/20">Days 30-75</span>
-</div>
-<p className="font-body-md text-body-md text-on-surface-variant mb-lg">
-                    Focus on maintaining optimal soil moisture. Nitrogen application recommended in the next 5 days based on soil scans.
-                </p>
-<div className="border-t border-[#E5E7EB] pt-sm mb-md">
-<h4 className="font-label-md text-label-md text-primary mb-sm">AI Recommendations</h4>
-<div className="flex items-start gap-sm bg-surface-container-low p-sm rounded-lg border border-primary/10">
-<span className="material-symbols-outlined text-tertiary-container mt-base" style={{ fontVariationSettings: "'FILL' 1" }}>smart_toy</span>
-<div>
-<p className="font-body-md text-body-md text-on-surface">Apply 50kg/ha Nitrogen fertilizer before incoming rain system on Thursday.</p>
-</div>
-</div>
-</div>
-<button className="w-full border-[1.5px] border-secondary text-secondary font-label-md text-label-md py-sm rounded-xl hover:bg-secondary/5 transition-colors">
-                    View Soil Scans
-                </button>
-</div>
-{/*  Tasks Card  */}
-<div className="bg-white rounded-2xl shadow-[0px_4px_20px_rgba(27,67,50,0.08)] p-lg border border-outline-variant/20 grow">
-<div className="flex justify-between items-center mb-md border-b border-[#E5E7EB] pb-sm">
-<h4 className="font-headline-md text-headline-md text-primary text-[20px]">Phase Tasks</h4>
-<span className="material-symbols-outlined text-on-surface-variant cursor-pointer hover:text-primary transition-colors">add_circle</span>
-</div>
-<div className="flex flex-col gap-sm">
-{/*  Task Item  */}
-<label className="flex items-center gap-md p-sm rounded-lg hover:bg-surface-container-low cursor-pointer transition-colors border border-transparent hover:border-outline-variant/30">
-<input className="w-5 h-5 rounded border-outline text-secondary focus:ring-secondary/50" type="checkbox"/>
-<div className="grow">
-<p className="font-label-md text-label-md text-on-surface">Pest Scouting</p>
-<p className="font-body-md text-body-md text-[14px] text-on-surface-variant">Check Sector B for aphids.</p>
-</div>
-<span className="font-label-sm text-label-sm text-error bg-error/10 px-xs py-base rounded">Today</span>
-</label>
-{/*  Task Item (Done)  */}
-<label className="flex items-center gap-md p-sm rounded-lg hover:bg-surface-container-low cursor-pointer transition-colors border border-transparent hover:border-outline-variant/30 opacity-60">
-<input defaultChecked={true} className="w-5 h-5 rounded border-outline text-secondary focus:ring-secondary/50" type="checkbox"/>
-<div className="grow line-through">
-<p className="font-label-md text-label-md text-on-surface">Irrigation System Check</p>
-<p className="font-body-md text-body-md text-[14px] text-on-surface-variant">Verify drip lines.</p>
-</div>
-</label>
-</div>
-</div>
-</aside>
-</main>
+    <div className="max-w-7xl mx-auto px-4 md:px-6 lg:px-8 py-6 space-y-6">
+      <PageHeader
+        breadcrumbs={[{ label: t('dashboard.nav.home', 'Home'), href: '/dashboard' }, { label: t('dashboard.nav.calendar', 'Calendar') }]}
+        title={t('calendar.title', 'Smart Farming Calendar')}
+        description={t('calendar.subtitle', 'Schedule irrigation, fertilizer, sowing, scouting, and harvest tasks — by typing or speaking in English, Hindi, or Marathi.')}
+        actions={
+          <>
+            <DSButton variant="primary" size="sm" onClick={() => setVoiceModalOpen(true)}>
+              <Mic className="w-4 h-4" /> {t('calendar.voiceTask', 'Voice Task')}
+            </DSButton>
+            <DSButton variant="secondary" size="sm" onClick={() => setAiOpen(true)}>
+              <Sparkles className="w-4 h-4" /> {t('calendar.smartSuggestions', 'Smart Suggestions')}
+            </DSButton>
+            <DSButton variant="outline" size="sm" onClick={() => openCreate()}>
+              <Plus className="w-4 h-4" /> {t('calendar.addEvent', 'Add Event')}
+            </DSButton>
+          </>
+        }
+      />
+
+      {/* Toolbar & Filters */}
+      <DSCard>
+        <DSCardContent className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="flex items-center gap-2 flex-wrap">
+            <div className="inline-flex p-1 rounded-xl bg-[#EAF1EF] border border-[#CAD8D4]">
+              {([
+                { id: 'month', label: 'Month', icon: Grid },
+                { id: 'week', label: 'Week', icon: Clock },
+                { id: 'agenda', label: 'Agenda', icon: List },
+              ] as const).map((t) => {
+                const Icon = t.icon;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => setView(t.id)}
+                    className={clsx(
+                      'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer',
+                      view === t.id ? 'bg-[#0E4D5C] text-white' : 'text-[#496168]'
+                    )}
+                  >
+                    <Icon className="w-3.5 h-3.5" /> {t.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="flex items-center gap-1 ml-2">
+              <button
+                type="button"
+                aria-label="Previous period"
+                onClick={() => setCursor(new Date(cursor.getFullYear(), cursor.getMonth() - 1, 1))}
+                className="p-2 rounded-lg border border-[#CAD8D4] hover:bg-[#EAF1EF] cursor-pointer"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+              <span className="text-sm font-bold text-[#172D32] min-w-[130px] text-center">
+                {cursor.toLocaleString('default', { month: 'long', year: 'numeric' })}
+              </span>
+              <button
+                type="button"
+                aria-label="Next period"
+                onClick={() => setCursor(new Date(cursor.getFullYear(), cursor.getMonth() + 1, 1))}
+                className="p-2 rounded-lg border border-[#CAD8D4] hover:bg-[#EAF1EF] cursor-pointer"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <Select aria-label="Filter by farm" value={filterFarm} onChange={(e) => setFilterFarm(e.target.value)}>
+              <option value="">All farms</option>
+              {farms.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
+            </Select>
+            <Select aria-label="Filter by activity type" value={filterType} onChange={(e) => setFilterType(e.target.value)}>
+              <option value="">All activities</option>
+              {ACTIVITY_TYPES.map((a) => <option key={a.value} value={a.value}>{a.label}</option>)}
+            </Select>
+            <Input aria-label="Filter by crop" value={filterCrop} onChange={(e) => setFilterCrop(e.target.value)} placeholder="Filter crop..." />
+          </div>
+        </DSCardContent>
+      </DSCard>
+
+      {error && <ErrorBanner message={error} onRetry={loadEvents} />}
+
+      {/* Calendar Views */}
+      {view === 'month' && (
+        <DSCard className="overflow-hidden">
+          <div className="grid grid-cols-7 bg-[#EAF1EF] border-b border-[#CAD8D4] text-[11px] font-bold uppercase text-[#496168] text-center">
+            {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => (
+              <div key={d} className="py-2.5">{d}</div>
+            ))}
+          </div>
+          <div className="grid grid-cols-7 divide-x divide-y divide-[#DCE7E4]">
+            {monthDays.map((cell) => {
+              const items = cell.date ? eventsByDay(cell.key) : [];
+              const isToday = cell.key === new Date().toISOString().slice(0, 10);
+              return (
+                <div
+                  key={cell.key}
+                  className={clsx(
+                    'min-h-[92px] sm:min-h-[112px] p-1.5 sm:p-2 text-xs',
+                    !cell.date ? 'bg-[#F3F6F5]' : 'bg-white hover:bg-[#F3F6F5]/60'
+                  )}
+                >
+                  {cell.date && (
+                    <>
+                      <div className="flex items-center justify-between mb-1">
+                        <span
+                          className={clsx(
+                            'w-6 h-6 rounded-full flex items-center justify-center text-xs font-semibold tabular-nums',
+                            isToday ? 'bg-[#0E4D5C] text-white' : 'text-[#496168]'
+                          )}
+                        >
+                          {cell.date.getDate()}
+                        </span>
+                        <button
+                          type="button"
+                          aria-label={`Add event on ${cell.key}`}
+                          onClick={() => openCreate(cell.key)}
+                          className="text-[#536B72] hover:text-[#0E4D5C] cursor-pointer"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                      <div className="space-y-1">
+                        {items.slice(0, 3).map((ev) => (
+                          <button
+                            key={ev.id}
+                            type="button"
+                            onClick={() => openEdit(ev)}
+                            className={clsx(
+                              'w-full text-left px-1.5 py-0.5 rounded text-[10px] font-semibold truncate cursor-pointer',
+                              ev.status === 'completed'
+                                ? 'bg-[#E6F1F3] text-[#237A3B] line-through'
+                                : ev.isAiSuggested
+                                  ? 'bg-[#EBF5FB] text-[#1D74A8]'
+                                  : 'bg-[#FBF3DE] text-[#80560A]'
+                            )}
+                          >
+                            {ev.title}
+                          </button>
+                        ))}
+                        {items.length > 3 && <span className="text-[10px] text-[#536B72]">+{items.length - 3} more</span>}
+                      </div>
+                    </>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </DSCard>
+      )}
+
+      {view === 'week' && (
+        <div className="grid sm:grid-cols-2 lg:grid-cols-7 gap-3">
+          {weekDays.map((dt) => {
+            const key = dt.toISOString().slice(0, 10);
+            const items = eventsByDay(key);
+            return (
+              <DSCard key={key} className="p-3 min-h-[180px] flex flex-col">
+                <div className="flex items-center justify-between pb-2 mb-2 border-b border-[#DCE7E4]">
+                  <div>
+                    <span className="text-[10px] uppercase font-bold text-[#536B72] block">
+                      {dt.toLocaleDateString('default', { weekday: 'short' })}
+                    </span>
+                    <span className="text-base font-bold text-[#172D32] tabular-nums">{dt.getDate()}</span>
+                  </div>
+                  <button type="button" onClick={() => openCreate(key)} className="p-1 rounded hover:bg-[#E6F1F3] cursor-pointer">
+                    <Plus className="w-4 h-4 text-[#0E4D5C]" />
+                  </button>
+                </div>
+                <div className="space-y-2 flex-1">
+                  {items.length === 0 ? (
+                    <p className="text-[11px] text-[#536B72] italic">No tasks</p>
+                  ) : (
+                    items.map((ev) => (
+                      <div key={ev.id} onClick={() => openEdit(ev)} className="p-2 rounded-lg bg-[#F3F6F5] border border-[#CAD8D4] cursor-pointer text-xs">
+                        <p className={clsx('font-semibold', ev.status === 'completed' && 'line-through text-[#536B72]')}>{ev.title}</p>
+                        <p className="text-[10px] text-[#536B72] capitalize mt-0.5">{ev.activityType.replace('_', ' ')}</p>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </DSCard>
+            );
+          })}
+        </div>
+      )}
+
+      {view === 'agenda' && (
+        <DSCard>
+          <DSCardHeader>
+            <h2 className="text-base font-bold text-[#172D32]">Agenda ({events.length})</h2>
+          </DSCardHeader>
+          <DSCardContent>
+            {loading ? (
+              <p className="text-sm text-[#536B72] py-8 text-center">Loading events...</p>
+            ) : events.length === 0 ? (
+              <EmptyState
+                icon={<CalendarDays className="w-5 h-5" />}
+                title="No tasks scheduled"
+                description="Create a task manually or review AI crop-stage suggestions."
+                action={<DSButton size="sm" onClick={() => openCreate()}>Create First Task</DSButton>}
+              />
+            ) : (
+              <ul className="divide-y divide-[#DCE7E4]">
+                {events.map((ev) => (
+                  <li key={ev.id} className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="flex items-start gap-3">
+                      <button
+                        type="button"
+                        onClick={() => toggleStatus(ev)}
+                        aria-label={`Toggle ${ev.title}`}
+                        className={clsx(
+                          'mt-0.5 w-5 h-5 rounded-md border flex items-center justify-center shrink-0 cursor-pointer',
+                          ev.status === 'completed' ? 'bg-[#0E4D5C] border-[#0E4D5C] text-white' : 'border-[#9CB3AD]'
+                        )}
+                      >
+                        {ev.status === 'completed' && <CheckCircle2 className="w-3.5 h-3.5" />}
+                      </button>
+                      <div>
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className={clsx('text-sm font-semibold text-[#172D32]', ev.status === 'completed' && 'line-through text-[#536B72]')}>
+                            {ev.title}
+                          </span>
+                          <Badge tone="neutral">{ev.activityType.replace('_', ' ')}</Badge>
+                          {ev.isAiSuggested && <Badge tone="info">Saved from AI Suggestion</Badge>}
+                        </div>
+                        <p className="text-xs text-[#536B72] mt-0.5">
+                          {new Date(ev.startAt).toLocaleDateString()}
+                          {ev.crop ? ` · ${ev.crop}` : ''}
+                          {ev.farm?.name ? ` · ${ev.farm.name}` : ''}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1.5 self-end sm:self-center">
+                      <DSButton size="sm" variant="ghost" onClick={() => openEdit(ev)}><Edit3 className="w-3.5 h-3.5" /></DSButton>
+                      <DSButton size="sm" variant="ghost" onClick={() => setDeleteId(ev.id)} className="text-[#B42318]"><Trash2 className="w-3.5 h-3.5" /></DSButton>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </DSCardContent>
+        </DSCard>
+      )}
+
+      {/* Event CRUD Modal */}
+      <Modal open={modalOpen} onClose={() => setModalOpen(false)} title={editing ? 'Edit Farm Task' : 'New Farm Task'}>
+        <form onSubmit={saveEvent} className="space-y-4">
+          <div>
+            <Label htmlFor="ev-title" required>Task Title</Label>
+            <Input id="ev-title" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="e.g. Basal NPK application" required />
+          </div>
+          <div className="grid sm:grid-cols-2 gap-4">
+            <div>
+              <Label htmlFor="ev-type">Activity Type</Label>
+              <Select id="ev-type" value={form.activityType} onChange={(e) => setForm({ ...form, activityType: e.target.value })}>
+                {ACTIVITY_TYPES.map((a) => <option key={a.value} value={a.value}>{a.label}</option>)}
+              </Select>
+            </div>
+            <div>
+              <Label htmlFor="ev-date" required>Date</Label>
+              <Input id="ev-date" type="date" value={form.startAt} onChange={(e) => setForm({ ...form, startAt: e.target.value })} required />
+            </div>
+          </div>
+          <div className="grid sm:grid-cols-2 gap-4">
+            <div>
+              <Label htmlFor="ev-farm">Farm Plot</Label>
+              <Select id="ev-farm" value={form.farmId} onChange={(e) => setForm({ ...form, farmId: e.target.value })}>
+                <option value="">All / Unlinked</option>
+                {farms.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
+              </Select>
+            </div>
+            <div>
+              <Label htmlFor="ev-crop">Crop</Label>
+              <Input id="ev-crop" value={form.crop} onChange={(e) => setForm({ ...form, crop: e.target.value })} placeholder="e.g. Wheat" />
+            </div>
+          </div>
+          <div>
+            <Label htmlFor="ev-desc">Notes</Label>
+            <Textarea id="ev-desc" rows={3} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <DSButton variant="outline" onClick={() => setModalOpen(false)}>Cancel</DSButton>
+            <DSButton type="submit" loading={saving}>{editing ? 'Save Changes' : 'Save Event'}</DSButton>
+          </div>
+        </form>
+      </Modal>
+
+      {/* AI Smart Suggestions Modal */}
+      <Modal
+        open={aiOpen}
+        onClose={() => setAiOpen(false)}
+        title="Smart Crop-Stage Suggestions"
+        description="Generate suggested activities to review and edit before saving into your calendar."
+        size="lg"
+      >
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            generateCalendar(aiForm).catch(() => {});
+          }}
+          className="grid sm:grid-cols-4 gap-3 mb-5"
+        >
+          <Input aria-label="Crop" value={aiForm.crop} onChange={(e) => setAiForm({ ...aiForm, crop: e.target.value })} placeholder="Crop" required />
+          <Input aria-label="Sowing date" type="date" value={aiForm.sowingDate} onChange={(e) => setAiForm({ ...aiForm, sowingDate: e.target.value })} required />
+          <Input aria-label="Region" value={aiForm.region} onChange={(e) => setAiForm({ ...aiForm, region: e.target.value })} placeholder="Region/State" required />
+          <DSButton type="submit" loading={genLoading}>Generate</DSButton>
+        </form>
+
+        {genError && <ErrorBanner message={genError.message} className="mb-4" />}
+
+        {suggestion && (
+          <div className="space-y-4">
+            <InfoBanner tone="info">
+              <strong>Suggestion Only:</strong> {suggestion.disclaimer || 'Review and adjust dates for your local soil and weather before saving.'}
+            </InfoBanner>
+            <div className="text-sm font-bold text-[#0E4D5C]">
+              {suggestion.cropName} · Est. {suggestion.estimatedDuration} · Harvest: {suggestion.harvestDateWindow}
+            </div>
+            <div className="space-y-3">
+              {suggestion.phases?.map((phase, idx) => (
+                <div key={idx} className="p-4 rounded-xl border border-[#CAD8D4] bg-[#F3F6F5]">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <Badge tone="info">Suggested Phase</Badge>
+                      <h3 className="text-sm font-bold text-[#172D32] mt-1">{phase.phaseName}</h3>
+                      <p className="text-xs text-[#536B72]">{phase.timeframe}</p>
+                    </div>
+                    <DSButton
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        setAiOpen(false);
+                        openCreate(aiForm.sowingDate, {
+                          title: `${aiForm.crop}: ${phase.phaseName}`,
+                          crop: aiForm.crop,
+                          description: `${phase.description || ''}\n${(phase.keyTasks || []).map((t) => `- ${t}`).join('\n')}`,
+                          activityType: idx === 0 ? 'sowing' : idx === (suggestion.phases?.length || 1) - 1 ? 'harvest' : 'inspection',
+                          isAiSuggested: true,
+                        });
+                      }}
+                    >
+                      Review & Save
+                    </DSButton>
+                  </div>
+                  <p className="text-xs text-[#496168] mt-2">{phase.description}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      {/* Voice-Enabled Task Modal (Always editable preview before saving!) */}
+      <Modal
+        open={voiceModalOpen}
+        onClose={() => setVoiceModalOpen(false)}
+        title={t('calendar.voicePreviewTitle', 'Review Voice Task Before Saving')}
+        description="Speak or type in English, हिन्दी, or मराठी (e.g. 'Add irrigation tomorrow at 8 AM'). Review the extracted fields before confirming."
+        size="lg"
+      >
+        <div className="space-y-4">
+          <div className="flex flex-col sm:flex-row gap-2 items-stretch sm:items-center">
+            <VoiceInput
+              language={activeLang}
+              onResult={(txt) => void handleParseVoice(txt)}
+              onErrorMessage={(msg) => notify(msg, 'warning')}
+            />
+            <Input
+              aria-label="Spoken or typed task sentence"
+              value={voiceText}
+              onChange={(e) => setVoiceText(e.target.value)}
+              placeholder="कल सुबह आठ बजे सिंचाई का काम जोड़ो / उद्या सकाळी आठ वाजता पाणी..."
+              className="flex-1"
+            />
+            <DSButton
+              variant="secondary"
+              loading={voiceParsing}
+              onClick={() => void handleParseVoice(voiceText)}
+              disabled={!voiceText.trim()}
+            >
+              Parse
+            </DSButton>
+          </div>
+
+          {voicePreview && (
+            <form onSubmit={confirmVoiceSave} className="space-y-4 pt-3 border-t border-[#CAD8D4]">
+              {voicePreview.clarificationQuestions.length > 0 && (
+                <div className="p-3 rounded-[10px] bg-[#FBF3DE] border border-[#EED59B] text-xs text-[#6B4506] space-y-1">
+                  <strong className="flex items-center gap-1.5">
+                    <AlertTriangle className="w-4 h-4 shrink-0" /> Please verify these details:
+                  </strong>
+                  {voicePreview.clarificationQuestions.map((q, i) => <p key={i}>• {q}</p>)}
+                </div>
+              )}
+
+              {voicePreview.possibleDuplicates.length > 0 && (
+                <div className="p-3 rounded-[10px] bg-[#FEF3F2] border border-[#FECDCA] text-xs text-[#912018]">
+                  <strong>{t('calendar.duplicateWarning', 'Possible duplicate task found on this date')}:</strong>{' '}
+                  {voicePreview.possibleDuplicates.map((d) => d.title).join(', ')}
+                </div>
+              )}
+
+              <div className="grid sm:grid-cols-2 gap-3">
+                <div>
+                  <Label htmlFor="vt-title" required>Task Title</Label>
+                  <Input id="vt-title" value={voicePreview.title} onChange={(e) => setVoicePreview({ ...voicePreview, title: e.target.value })} required />
+                </div>
+                <div>
+                  <Label htmlFor="vt-type">Activity Type</Label>
+                  <Select id="vt-type" value={voicePreview.activityType} onChange={(e) => setVoicePreview({ ...voicePreview, activityType: e.target.value })}>
+                    {ACTIVITY_TYPES.map((a) => <option key={a.value} value={a.value}>{a.label}</option>)}
+                  </Select>
+                </div>
+                <div>
+                  <Label htmlFor="vt-date" required>Date</Label>
+                  <Input id="vt-date" type="date" value={voicePreview.date} onChange={(e) => setVoicePreview({ ...voicePreview, date: e.target.value })} required />
+                </div>
+                <div>
+                  <Label htmlFor="vt-time" required>Time (IST)</Label>
+                  <Input id="vt-time" type="time" value={voicePreview.time} onChange={(e) => setVoicePreview({ ...voicePreview, time: e.target.value })} required />
+                </div>
+                <div>
+                  <Label htmlFor="vt-farm">Farm Plot</Label>
+                  <Select id="vt-farm" value={voicePreview.farmId} onChange={(e) => setVoicePreview({ ...voicePreview, farmId: e.target.value })}>
+                    <option value="">All / Unlinked</option>
+                    {farms.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
+                  </Select>
+                </div>
+                <div>
+                  <Label htmlFor="vt-crop">Crop</Label>
+                  <Input id="vt-crop" value={voicePreview.crop} onChange={(e) => setVoicePreview({ ...voicePreview, crop: e.target.value })} placeholder="Optional" />
+                </div>
+              </div>
+              <div>
+                <Label htmlFor="vt-notes">Notes</Label>
+                <Textarea id="vt-notes" rows={2} value={voicePreview.notes} onChange={(e) => setVoicePreview({ ...voicePreview, notes: e.target.value })} />
+              </div>
+
+              <div className="flex justify-end gap-2">
+                <DSButton variant="outline" onClick={() => setVoiceModalOpen(false)}>{t('common.cancel', 'Cancel')}</DSButton>
+                <DSButton type="submit" loading={saving}>{t('calendar.confirmSave', 'Confirm & Save Task')}</DSButton>
+              </div>
+            </form>
+          )}
+        </div>
+      </Modal>
+
+      <ConfirmDialog
+        open={Boolean(deleteId)}
+        onClose={() => setDeleteId(null)}
+        onConfirm={confirmDelete}
+        title="Delete Calendar Event?"
+        description="This task will be permanently removed from your farming calendar."
+        confirmLabel="Delete"
+        destructive
+      />
+    </div>
   );
 }

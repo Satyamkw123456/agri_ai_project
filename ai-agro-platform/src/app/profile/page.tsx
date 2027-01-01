@@ -49,7 +49,8 @@ export default function ProfilePage() {
   }, [isAuthenticated, dispatch, router]);
 
   useEffect(() => {
-    if (user) {
+    if (!user) return;
+    const id = requestAnimationFrame(() => {
       setForm({
         name: user.name || '',
         village: user.village || '',
@@ -60,7 +61,8 @@ export default function ProfilePage() {
         farmSize: user.farmSize ? String(user.farmSize) : '',
         mainCrops: user.mainCrops ? user.mainCrops.split(',').map(c => c.trim()) : [],
       });
-    }
+    });
+    return () => cancelAnimationFrame(id);
   }, [user]);
 
   const handleChange = (field: string, value: string) => {
@@ -90,7 +92,7 @@ export default function ProfilePage() {
       language: form.language,
       farmSize: form.farmSize ? parseFloat(form.farmSize) : null,
       mainCrops: form.mainCrops.join(', ') || null,
-    } as any));
+    }));
     setSaving(false);
     setSaved(true);
     setTimeout(() => setSaved(false), 3000);

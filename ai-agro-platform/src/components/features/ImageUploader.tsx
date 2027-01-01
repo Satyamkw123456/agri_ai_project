@@ -4,8 +4,6 @@ import { useState, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Upload, X, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
-import { clsx } from 'clsx';
-import Image from 'next/image';
 
 interface ImageUploaderProps {
     onAnalyze: (file: File) => void;
@@ -74,6 +72,7 @@ export function ImageUploader({ onAnalyze, isAnalyzing }: ImageUploaderProps) {
                             <X className="h-5 w-5" />
                         </button>
                         <div className="relative h-full w-full">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
                             <img
                                 src={preview}
                                 alt="Preview"

@@ -1,109 +1,230 @@
 'use client';
 
 import { openDB, DBSchema, IDBPDatabase } from 'idb';
+import { API_BASE_URL } from '@/lib/api';
+
+export type OfflineItemType =
+  | 'DISEASE_SCAN'
+  | 'CALENDAR_EVENT'
+  | 'SOIL_RECORD'
+  | 'FERTILIZER_RECORD'
+  | 'IRRIGATION_RECORD'
+  | 'PEST_OBSERVATION';
+
+export type OfflineItemStatus = 'saved_locally' | 'pending_sync' | 'sync_failed';
+
+export interface QueuedOfflineItem {
+  id: string;
+  clientMutationId: string;
+  userId: string;
+  type: OfflineItemType;
+  label: string;
+  endpoint?: string;
+  payload?: Record<string, unknown>;
+  cropType?: string;
+  notes?: string;
+  farmId?: string | null;
+  imageBlob?: Blob;
+  imageName?: string;
+  mimeType?: string;
+  status: OfflineItemStatus;
+  retries: number;
+  lastError?: string;
+  timestamp: number;
+}
 
 interface AgroDB extends DBSchema {
   'scan-queue': {
     key: string;
-    value: {
-      id: string;
-      type: string;
-      payload: Record<string, unknown>;
-      timestamp: number;
-    };
+    value: QueuedOfflineItem;
   };
 }
 
 let dbPromise: Promise<IDBPDatabase<AgroDB>> | null = null;
 
-if (typeof window !== 'undefined') {
-  dbPromise = openDB<AgroDB>('agro-db', 1, {
-    upgrade(db) {
-      db.createObjectStore('scan-queue', { keyPath: 'id' });
-    },
-  });
-}
-
-export const offlineService = {
-  queueMessage: async (type: string, payload: Record<string, unknown>) => {
-    if (!dbPromise) return;
-    const db = await dbPromise;
-    const newMessage = {
-      id: Math.random().toString(36).substring(7),
-      type,
-      payload,
-      timestamp: Date.now()
-    };
-    await db.put('scan-queue', newMessage);
-
-    if ('serviceWorker' in navigator && 'SyncManager' in window) {
-      try {
-        const registration = await navigator.serviceWorker.ready;
-        await (registration as any).sync.register('scan-queue-sync');
-      } catch (err) {
-        console.error('Background Sync registration failed:', err);
-      }
-    }
-    return true;
-  },
-
-  getQueue: async () => {
-    if (!dbPromise) return [];
-    const db = await dbPromise;
-    return await db.getAll('scan-queue');
-  },
-
-  clearQueue: async () => {
-    if (!dbPromise) return;
-    const db = await dbPromise;
-    await db.clear('scan-queue');
-  },
-
-  removeMessage: async (id: string) => {
-    if (!dbPromise) return;
-    const db = await dbPromise;
-    await db.delete('scan-queue', id);
-  },
-
-  sync: async () => {
-    // This sync logic will mostly run inside the Service Worker.
-    // However, we provide a fallback for browsers that don't support Background Sync
-    if (!dbPromise) return;
-    const db = await dbPromise;
-    const queue = await db.getAll('scan-queue');
-    if (queue.length === 0) return;
-
-    for (const msg of queue) {
-      try {
-        // In reality, map msg.type to the correct API endpoint.
-        // E.g., if type === 'DISEASE_SCAN', POST to /api/disease-detect
-        let endpoint = '';
-        if (msg.type === 'DISEASE_SCAN') {
-            endpoint = '/api/disease-detect';
+function getDb() {
+  if (typeof window === 'undefined') return null;
+  if (!dbPromise) {
+    dbPromise = openDB<AgroDB>('agro-db-v4', 1, {
+      upgrade(db) {
+        if (!db.objectStoreNames.contains('scan-queue')) {
+          db.createObjectStore('scan-queue', { keyPath: 'id' });
         }
-        
-        if (endpoint) {
-           const res = await fetch(endpoint, {
-             method: 'POST',
-             headers: { 'Content-Type': 'application/json' },
-             body: JSON.stringify(msg.payload)
-           });
-           if (res.ok) {
-             await db.delete('scan-queue', msg.id);
-           }
-        }
-      } catch (err) {
-        console.error('Sync failed for message', msg.id, err);
-      }
-    }
+      },
+    });
   }
-};
-
-if (typeof window !== 'undefined') {
-  window.addEventListener('online', () => {
-    // We only call this fallback if SyncManager is not supported.
-    if (!('SyncManager' in window)) {
-       offlineService.sync();
-    }
-  });
+  return dbPromise;
 }
+
+function makeMutationId(prefix: string) {
+  return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+/**
+ * Safe Offline Queue:
+ * - NEVER stores JWT tokens or credentials in IndexedDB.
+ * - Strictly scoped by userId and wiped on logout (plus SW navigation cache purge).
+ * - Uses clientMutationId idempotency keys so retries NEVER duplicate server records.
+ */
+export const offlineService = {
+  queueScan: async ({
+    userId,
+    file,
+    cropType,
+    farmId,
+    notes,
+  }: {
+    userId: string;
+    file: File;
+    cropType: string;
+    farmId?: string | null;
+    notes?: string;
+  }) => {
+    const db = getDb();
+    if (!db) return null;
+    const id = makeMutationId('scan');
+    const item: QueuedOfflineItem = {
+      id,
+      clientMutationId: id,
+      userId,
+      type: 'DISEASE_SCAN',
+      label: `Crop scan (${cropType})`,
+      cropType,
+      farmId: farmId || null,
+      notes,
+      imageBlob: file,
+      imageName: file.name || 'scan.jpg',
+      mimeType: file.type || 'image/jpeg',
+      status: 'pending_sync',
+      retries: 0,
+      timestamp: Date.now(),
+    };
+    await (await db).put('scan-queue', item);
+    return item;
+  },
+
+  queueJsonMutation: async ({
+    userId,
+    type,
+    endpoint,
+    label,
+    payload,
+  }: {
+    userId: string;
+    type: Exclude<OfflineItemType, 'DISEASE_SCAN'>;
+    endpoint: string;
+    label: string;
+    payload: Record<string, unknown>;
+  }) => {
+    const db = getDb();
+    if (!db) return null;
+    const id = makeMutationId(type.toLowerCase());
+    const item: QueuedOfflineItem = {
+      id,
+      clientMutationId: id,
+      userId,
+      type,
+      label,
+      endpoint,
+      payload: { ...payload, clientMutationId: id },
+      status: 'pending_sync',
+      retries: 0,
+      timestamp: Date.now(),
+    };
+    await (await db).put('scan-queue', item);
+    return item;
+  },
+
+  getQueue: async (userId?: string) => {
+    const db = getDb();
+    if (!db) return [];
+    const all = await (await db).getAll('scan-queue');
+    return userId ? all.filter((i) => i.userId === userId) : all;
+  },
+
+  removeItem: async (id: string) => {
+    const db = getDb();
+    if (!db) return;
+    await (await db).delete('scan-queue', id);
+  },
+
+  clearAllForLogout: async () => {
+    const db = getDb();
+    if (db) {
+      await (await db).clear('scan-queue');
+    }
+    if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
+      navigator.serviceWorker.controller?.postMessage({ type: 'CLEAR_USER_CACHE' });
+    }
+  },
+
+  sync: async (currentUserId?: string): Promise<{ synced: number; failed: number }> => {
+    const db = getDb();
+    if (!db) return { synced: 0, failed: 0 };
+    const token = typeof window !== 'undefined' ? localStorage.getItem('accessToken') : null;
+    if (!token) return { synced: 0, failed: 0 };
+
+    const database = await db;
+    const queue = await database.getAll('scan-queue');
+    const scoped = currentUserId ? queue.filter((q) => q.userId === currentUserId) : queue;
+
+    let synced = 0;
+    let failed = 0;
+
+    for (const msg of scoped) {
+      try {
+        let res: Response;
+        if (msg.type === 'DISEASE_SCAN' && msg.imageBlob) {
+          const formData = new FormData();
+          formData.append('image', msg.imageBlob, msg.imageName || 'scan.jpg');
+          formData.append('cropType', msg.cropType || 'Unknown');
+          if (msg.farmId) formData.append('farmId', msg.farmId);
+          if (msg.notes) formData.append('notes', msg.notes);
+
+          res = await fetch(`${API_BASE_URL}/scan/detect`, {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${token}` },
+            credentials: 'include',
+            body: formData,
+          });
+        } else if (msg.endpoint && msg.payload) {
+          res = await fetch(`${API_BASE_URL}${msg.endpoint}`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${token}`,
+            },
+            credentials: 'include',
+            body: JSON.stringify(msg.payload),
+          });
+        } else {
+          await database.delete('scan-queue', msg.id);
+          continue;
+        }
+
+        // 2xx or 409 conflict already saved -> remove or mark error
+        if (res.ok || res.status === 409) {
+          await database.delete('scan-queue', msg.id);
+          synced += 1;
+        } else {
+          await database.put('scan-queue', {
+            ...msg,
+            status: 'sync_failed',
+            retries: msg.retries + 1,
+            lastError: `Server returned ${res.status}`,
+          });
+          failed += 1;
+        }
+      } catch (err) {
+        await database.put('scan-queue', {
+          ...msg,
+          status: 'sync_failed',
+          retries: msg.retries + 1,
+          lastError: err instanceof Error ? err.message : 'Network error',
+        });
+        failed += 1;
+      }
+    }
+    return { synced, failed };
+  },
+};

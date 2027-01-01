@@ -3,8 +3,8 @@ generator client {
 }
 
 datasource db {
-  provider = "sqlite"
-  url      = "file:./dev.db"
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
 }
 
 // ============================================
@@ -12,48 +12,285 @@ datasource db {
 // ============================================
 
 model User {
-  id            String   @id @default(cuid())
-  phone         String   @unique
-  name          String?
-  village       String?
-  taluka        String?
-  district      String?
-  state         String?
-  language      String   @default("en")
-  role          String   @default("farmer") // farmer | admin | expert
-  farmSize      Float?   // acres
-  mainCrops     String?  // comma-separated
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  id                    String    @id @default(cuid())
+  phone                 String?   @unique
+  email                 String?   @unique
+  emailVerified         Boolean   @default(false)
+  emailVerifiedAt       DateTime?
+  passwordHash          String?
+  name                  String?
+  village               String?
+  taluka                String?
+  district              String?
+  state                 String?
+  language              String    @default("en") // en | hi | mr
+  role                  String    @default("farmer") // farmer | super_admin | ops_admin | agri_expert | content_editor | analyst | support_agent | admin (legacy -> super_admin)
+  status                String    @default("active") // active | suspended | pending_deletion
+  farmSize              Float?    // acres
+  mainCrops             String?   // comma-separated
+  areaUnit              String    @default("acres") // acres | hectares | guntha
+  tempUnit              String    @default("C") // C | F
+  defaultFarmId         String?
+  onboardingStep        Int       @default(0)
+  onboardingCompleted   Boolean   @default(false)
+  onboardingCompletedAt DateTime?
+  notificationPrefs     String?   // JSON: { weatherAlerts, calendarReminders, pestAlerts, marketAlerts }
+  consentPrefs          String?   // JSON: { analytics, dataRetention, marketing, updatedAt }
+  lastActiveAt          DateTime?
+  deletedAt             DateTime?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
 
-  scans         Scan[]
-  chats         Chat[]
-  chatMessages  ChatMessage[]
-  farms         Farm[]
-  refreshTokens RefreshToken[]
-  otps          Otp[]
+  scans             Scan[]
+  chats             Chat[]
+  chatMessages      ChatMessage[]
+  farms             Farm[]
+  refreshTokens     RefreshToken[]
+  otps              Otp[]
+  emailOtps         EmailOtp[]
   pushSubscriptions PushSubscription[]
+  advisories        AdvisoryHistory[]
+  calendarEvents    CalendarEvent[]
+  yieldEstimates    YieldEstimate[]
+  fertilizerPlans   FertilizerPlan[]
+  pestObservations  PestObservation[]
+  cropCycles        CropCycle[]
+  soilRecords       SoilRecord[]
+  fertilizerApps    FertilizerApplication[]
+  irrigationRecords IrrigationRecord[]
+  farmActivityLogs  FarmActivityLog[]
+  notifications     UserNotification[]
+  auditLogs         AuditLog[]         @relation("AuditActor")
+  reportExports     ReportExport[]     @relation("ReportRequester")
+
+  @@index([role, status])
+  @@index([state, district])
+  @@index([createdAt])
+  @@index([lastActiveAt])
+}
+
+model EmailOtp {
+  id        String   @id @default(cuid())
+  email     String
+  code      String   // HMAC-SHA256 keyed hash of OTP (never plaintext!)
+  purpose   String   @default("verify_email") // verify_email | login_otp | password_reset
+  attempts  Int      @default(0)
+  expiresAt DateTime
+  verified  Boolean  @default(false)
+  ipAddress String?
+  createdAt DateTime @default(now())
+
+  userId String?
+  user   User?   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([email, purpose, verified, expiresAt])
+  @@index([email, createdAt])
+  @@index([ipAddress, createdAt])
 }
 
 model Otp {
   id        String   @id @default(cuid())
   phone     String
-  code      String
+  code      String   // HMAC-SHA256 hash of OTP (never plaintext!)
+  purpose   String   @default("login") // login | password_reset
+  attempts  Int      @default(0)
   expiresAt DateTime
   verified  Boolean  @default(false)
   createdAt DateTime @default(now())
 
-  userId    String?
-  user      User?    @relation(fields: [userId], references: [id])
+  userId String?
+  user   User?   @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([phone, purpose, verified, expiresAt])
+  @@index([phone, createdAt])
 }
 
 model RefreshToken {
-  id        String   @id @default(cuid())
-  token     String   @unique
+  id        String    @id @default(cuid())
+  token     String    @unique
   userId    String
-  user      User     @relation(fields: [userId], references: [id])
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userAgent String?
+  ipAddress String?
+  revokedAt DateTime?
   expiresAt DateTime
-  createdAt DateTime @default(now())
+  createdAt DateTime  @default(now())
+
+  @@index([userId, revokedAt])
+}
+
+// ============================================
+// FARM MAPPING & RECORDS
+// ============================================
+
+model Farm {
+  id               String   @id @default(cuid())
+  userId           String
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name             String?
+  cropType         String?
+  variety          String?
+  season           String?
+  sowingDate       String?
+  growthStage      String?
+  soilType         String?
+  irrigationType   String?
+  polygon          String?  // GeoJSON string
+  area             Float?   // numeric value in areaUnit
+  areaUnit         String   @default("acres") // acres | hectares | guntha
+  locationLabel    String?
+  latitude         Float?
+  longitude        Float?
+  status           String   @default("active") // active | archived
+  clientMutationId String?  @unique
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @default(now()) @updatedAt
+
+  scans            Scan[]
+  calendarEvents   CalendarEvent[]
+  yieldEstimates   YieldEstimate[]
+  fertilizerPlans  FertilizerPlan[]
+  pestObservations PestObservation[]
+  cropCycles       CropCycle[]
+  soilRecords      SoilRecord[]
+  fertilizerApps   FertilizerApplication[]
+  irrigationRecords IrrigationRecord[]
+  activityLogs     FarmActivityLog[]
+
+  @@index([userId, status])
+  @@index([cropType])
+}
+
+model CropCycle {
+  id                  String    @id @default(cuid())
+  userId              String
+  user                User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  farmId              String
+  farm                Farm      @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  crop                String
+  variety             String?
+  season              String?   // kharif | rabi | zaid | perennial
+  sowingDate          String?
+  expectedHarvestDate String?
+  area                Float?
+  areaUnit            String    @default("acres")
+  growthStage         String    @default("sowing")
+  status              String    @default("active") // active | harvested | cancelled
+  actualHarvestYield  Float?
+  actualHarvestUnit   String?   // Quintals | Tonnes | kg
+  actualHarvestDate   DateTime?
+  notes               String?
+  clientMutationId    String?   @unique
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  soilRecords       SoilRecord[]
+  fertilizerApps    FertilizerApplication[]
+  irrigationRecords IrrigationRecord[]
+  yieldEstimates    YieldEstimate[]
+
+  @@index([userId, status])
+  @@index([farmId, status])
+}
+
+model SoilRecord {
+  id               String     @id @default(cuid())
+  userId           String
+  user             User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  farmId           String
+  farm             Farm       @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  cropCycleId      String?
+  cropCycle        CropCycle? @relation(fields: [cropCycleId], references: [id], onDelete: SetNull)
+  soilType         String?
+  testDate         DateTime
+  ph               Float?
+  nitrogen         Float?
+  phosphorus       Float?
+  potassium        Float?
+  organicCarbon    Float?
+  nutrientUnit     String     @default("kg/ha")
+  labName          String?
+  reportUrl        String?
+  source           String     @default("manual") // manual | lab_report
+  notes            String?
+  clientMutationId String?    @unique
+  createdAt        DateTime   @default(now())
+  updatedAt        DateTime   @updatedAt
+
+  @@index([userId, testDate])
+  @@index([farmId, testDate])
+}
+
+model FertilizerApplication {
+  id                  String     @id @default(cuid())
+  userId              String
+  user                User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  farmId              String
+  farm                Farm       @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  cropCycleId         String?
+  cropCycle           CropCycle? @relation(fields: [cropCycleId], references: [id], onDelete: SetNull)
+  productName         String
+  nutrientComposition String?    // e.g. 46-0-0 or 19-19-19
+  concentration       String?    // e.g. 2.5 g/L or 46% N
+  quantity            Float
+  quantityUnit        String     @default("kg") // kg | g | L | ml | bag
+  areaTreated         Float?
+  areaUnit            String     @default("acres")
+  applicationDate     DateTime
+  applicationMethod   String?    // basal | top_dress | foliar | fertigation | broadcast
+  status              String     @default("completed") // planned | completed
+  calendarEventId     String?
+  source              String     @default("manual")
+  notes               String?
+  clientMutationId    String?    @unique
+  createdAt           DateTime   @default(now())
+  updatedAt           DateTime   @updatedAt
+
+  @@index([userId, applicationDate])
+  @@index([farmId, applicationDate])
+}
+
+model IrrigationRecord {
+  id               String     @id @default(cuid())
+  userId           String
+  user             User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  farmId           String
+  farm             Farm       @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  cropCycleId      String?
+  cropCycle        CropCycle? @relation(fields: [cropCycleId], references: [id], onDelete: SetNull)
+  irrigatedAt      DateTime
+  method           String     @default("drip") // drip | sprinkler | flood | furrow | manual | rainfed
+  durationMinutes  Int?
+  waterQuantity    Float?
+  waterUnit        String?    // L | kL | mm | hours
+  status           String     @default("completed") // completed | planned
+  source           String     @default("manual")
+  notes            String?
+  clientMutationId String?    @unique
+  createdAt        DateTime   @default(now())
+  updatedAt        DateTime   @updatedAt
+
+  @@index([userId, irrigatedAt])
+  @@index([farmId, irrigatedAt])
+}
+
+model FarmActivityLog {
+  id            String   @id @default(cuid())
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  farmId        String?
+  farm          Farm?    @relation(fields: [farmId], references: [id], onDelete: SetNull)
+  cropCycleId   String?
+  module        String   // soil | fertilizer | irrigation | crop_cycle | yield | calendar | scan | pest | harvest | farm
+  action        String   // created | updated | deleted | recalculated | archived
+  summary       String
+  entityType    String?
+  entityId      String?
+  changedFields String?  // JSON array of changed field descriptions
+  createdAt     DateTime @default(now())
+
+  @@index([userId, createdAt])
+  @@index([farmId, createdAt])
 }
 
 // ============================================
@@ -61,17 +298,179 @@ model RefreshToken {
 // ============================================
 
 model Scan {
-  id          String   @id @default(cuid())
-  userId      String
-  user        User     @relation(fields: [userId], references: [id])
-  imageUrl    String
-  cropType    String
-  diseaseName String?
-  confidence  Float?
-  severity    String?
-  treatment   String?  // JSON: { chemical, organic, costEstimate }
-  rawResponse String?  // Full AI response JSON
-  createdAt   DateTime @default(now())
+  id               String    @id @default(cuid())
+  userId           String
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  farmId           String?
+  farm             Farm?     @relation(fields: [farmId], references: [id], onDelete: SetNull)
+  imageUrl         String
+  cropType         String
+  diseaseName      String?
+  confidence       Float?
+  severity         String?
+  treatment        String?   // JSON: { chemical, organic, preventive, costEstimate }
+  rawResponse      String?   // Full AI response JSON
+  status           String    @default("completed") // processing | completed | failed
+  modelVersion     String?
+  provider         String?
+  notes            String?
+  reviewStatus     String    @default("unreviewed") // unreviewed | confirmed | corrected | rejected
+  reviewedById     String?
+  reviewedAt       DateTime?
+  confirmedDisease String?
+  correctionReason String?
+  userFeedback     String?   // helpful | inaccurate
+  createdAt        DateTime  @default(now())
+
+  @@index([userId, createdAt])
+  @@index([farmId])
+  @@index([status, reviewStatus])
+  @@index([cropType])
+}
+
+// ============================================
+// SMART FARMING MODULES (PERSISTED)
+// ============================================
+
+model CalendarEvent {
+  id              String    @id @default(cuid())
+  userId          String
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  farmId          String?
+  farm            Farm?     @relation(fields: [farmId], references: [id], onDelete: SetNull)
+  title           String
+  crop            String?
+  activityType    String    @default("other") // sowing | irrigation | soil_test | fertilizer | inspection | harvest | other
+  description     String?
+  startAt         DateTime
+  endAt           DateTime?
+  allDay          Boolean   @default(true)
+  status          String    @default("pending") // pending | completed | cancelled
+  reminderMinutes Int?
+  isAiSuggested    Boolean   @default(false)
+  source           String    @default("manual") // manual | voice | ai_suggested | fertilizer_sync
+  recurrence       String?   // none | daily | weekly | monthly
+  timezone         String    @default("Asia/Kolkata")
+  clientMutationId String?   @unique
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@index([userId, startAt])
+  @@index([farmId])
+  @@index([status])
+}
+
+model YieldEstimate {
+  id                  String     @id @default(cuid())
+  userId              String
+  user                User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  farmId              String?
+  farm                Farm?      @relation(fields: [farmId], references: [id], onDelete: SetNull)
+  cropCycleId         String?
+  cropCycle           CropCycle? @relation(fields: [cropCycleId], references: [id], onDelete: SetNull)
+  crop                String
+  area                Float
+  areaUnit            String     @default("acres")
+  region              String?
+  season              String?    // kharif | rabi | zaid | perennial
+  sowingDate          String?
+  irrigationType      String?    // rainfed | canal | borewell | drip | sprinkler
+  soilType            String?
+  historicalYield     Float?     // quintals per acre
+  expectedPrice       Float?
+  priceSource         String     @default("unspecified") // user_input | market_reference | unspecified
+  investmentCost      Float?
+  estimatedLow        Float
+  estimatedExpected   Float
+  estimatedHigh       Float
+  unit                String     @default("Quintals")
+  grossIncomeInr      Float?
+  netProfitInr        Float?
+  roiPercent          Float?
+  breakEvenPrice      Float?
+  modelVersion        String     @default("yield-roi-v2")
+  assumptions         String?    // JSON
+  limitations         String?
+  inputSnapshot       String?    // JSON snapshot of connected farm records
+  isHistorical        Boolean    @default(false)
+  needsRecalculation  Boolean    @default(false)
+  recalculationReason String?
+  createdAt           DateTime   @default(now())
+
+  @@index([userId, createdAt])
+  @@index([farmId, isHistorical])
+  @@index([crop])
+}
+
+model FertilizerPlan {
+  id              String   @id @default(cuid())
+  userId          String
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  farmId          String?
+  farm            Farm?    @relation(fields: [farmId], references: [id], onDelete: SetNull)
+  crop            String
+  soilType        String?
+  growthStage     String?
+  area            Float    @default(1)
+  areaUnit        String   @default("acres")
+  nitrogen        Float?
+  phosphorus      Float?
+  potassium       Float?
+  ph              Float?
+  organicMatter   Float?
+  recommendation  String   // JSON
+  deficiencyScore Int?
+  modelVersion    String?
+  status          String   @default("active") // active | superseded | historical
+  savedToCalendar Boolean  @default(false)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @default(now()) @updatedAt
+
+  @@index([userId, createdAt])
+}
+
+model PestObservation {
+  id               String    @id @default(cuid())
+  userId           String
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  farmId           String?
+  farm             Farm?     @relation(fields: [farmId], references: [id], onDelete: SetNull)
+  crop             String
+  pestName         String
+  observationType  String    @default("user_report") // user_report | verified_finding
+  severity         String    @default("medium") // low | medium | high | critical
+  description      String?
+  imageUrl         String?
+  locationLabel    String?
+  observedAt       DateTime  @default(now())
+  status           String    @default("open") // open | monitoring | resolved
+  reviewStatus     String    @default("unreviewed") // unreviewed | verified | dismissed
+  reviewedById     String?
+  reviewedAt       DateTime?
+  reviewNotes      String?
+  clientMutationId String?   @unique
+  createdAt        DateTime  @default(now())
+
+  @@index([userId, observedAt])
+  @@index([observationType, reviewStatus])
+  @@index([crop])
+}
+
+// ============================================
+// AI ADVISORY HISTORY (ML + Agentic outputs)
+// ============================================
+
+model AdvisoryHistory {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      String   // fertilizer | pest | calendar | yield | scheme
+  input     String   // JSON string
+  output    String   // JSON string
+  provider  String?  // model/engine used
+  createdAt DateTime @default(now())
+
+  @@index([userId, type, createdAt])
 }
 
 // ============================================
@@ -81,56 +480,230 @@ model Scan {
 model Chat {
   id          String        @id @default(cuid())
   userId      String
-  user        User          @relation(fields: [userId], references: [id])
+  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
   title       String?
   contextType String        @default("general") // general | disease | fertilizer | pest
+  archived    Boolean       @default(false)
   createdAt   DateTime      @default(now())
   updatedAt   DateTime      @updatedAt
   messages    ChatMessage[]
+
+  @@index([userId, updatedAt])
 }
 
 model ChatMessage {
-  id        String   @id @default(cuid())
-  chatId    String
-  chat      Chat     @relation(fields: [chatId], references: [id], onDelete: Cascade)
-  userId    String?
-  user      User?    @relation(fields: [userId], references: [id])
-  role      String   // "user" | "assistant"
-  content   String
-  imageUrl  String?
-  createdAt DateTime @default(now())
+  id         String   @id @default(cuid())
+  chatId     String
+  chat       Chat     @relation(fields: [chatId], references: [id], onDelete: Cascade)
+  userId     String?
+  user       User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  role       String   // "user" | "assistant"
+  content    String
+  imageUrl   String?
+  provider   String?
+  latencyMs  Int?
+  toolsUsed  String?  // JSON array
+  feedback   String?  // up | down
+  flagged    Boolean  @default(false)
+  flagReason String?
+  createdAt  DateTime @default(now())
+
+  @@index([chatId, createdAt])
+  @@index([flagged, role])
 }
 
 // ============================================
-// FARM MAPPING
+// GOVERNMENT SCHEMES & CONTENT MANAGEMENT
 // ============================================
 
-model Farm {
-  id        String   @id @default(cuid())
+model GovernmentScheme {
+  id                 String    @id @default(cuid())
+  slug               String    @unique
+  name               String
+  shortName          String?
+  description        String
+  scope              String    @default("national") // national | state
+  state              String?
+  cropCategories     String?   // comma-separated
+  eligibilitySummary String
+  benefits           String
+  applicationSteps   String?
+  officialSourceUrl  String?
+  applicationUrl     String?
+  startDate          DateTime?
+  endDate            DateTime?
+  lastReviewedAt     DateTime?
+  status             String    @default("draft") // draft | in_review | published | archived
+  version            Int       @default(1)
+  createdById        String?
+  approvedById       String?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  @@index([status, scope, state])
+}
+
+model ContentItem {
+  id                String    @id @default(cuid())
+  slug              String    @unique
+  type              String    // article | faq | advisory | help
+  title             String
+  summary           String?
+  body              String
+  category          String?
+  region            String?
+  cropCategory      String?
+  officialSourceUrl String?
+  status            String    @default("draft") // draft | in_review | published | archived
+  version           Int       @default(1)
+  expiresAt         DateTime?
+  publishedAt       DateTime?
+  createdById       String?
+  approvedById      String?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@index([type, status])
+}
+
+model ContentRevision {
+  id          String   @id @default(cuid())
+  contentType String   // scheme | article | faq | advisory | help
+  contentId   String
+  version     Int
+  title       String
+  snapshot    String   // JSON
+  changedById String?
+  changeNote  String?
+  createdAt   DateTime @default(now())
+
+  @@index([contentType, contentId, createdAt])
+}
+
+// ============================================
+// ALERTS & NOTIFICATIONS
+// ============================================
+
+model PlatformAlert {
+  id            String    @id @default(cuid())
+  title         String
+  description   String
+  sourceType    String    @default("platform_suggestion") // official_warning | platform_suggestion
+  sourceName    String?
+  region        String?
+  state         String?
+  district      String?
+  crop          String?
+  severity      String    @default("info") // info | low | medium | high | critical
+  status        String    @default("draft") // draft | approved | published | expired
+  publishedAt   DateTime?
+  expiresAt     DateTime?
+  createdById   String?
+  approvedById  String?
+  deliveryCount Int       @default(0)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  notifications UserNotification[]
+
+  @@index([status, expiresAt])
+  @@index([state, severity])
+}
+
+model UserNotification {
+  id        String         @id @default(cuid())
   userId    String
-  user      User     @relation(fields: [userId], references: [id])
-  name      String?
-  polygon   String?  // GeoJSON string
-  area      Float?
-  latitude  Float?
-  longitude Float?
-  createdAt DateTime @default(now())
+  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  alertId   String?
+  alert     PlatformAlert? @relation(fields: [alertId], references: [id], onDelete: SetNull)
+  type      String         @default("system") // weather | calendar | pest | scan | system | account
+  title     String
+  body      String
+  linkUrl   String?
+  readAt    DateTime?
+  createdAt DateTime       @default(now())
+
+  @@index([userId, readAt, createdAt])
 }
 
 // ============================================
-// EXISTING CMS MODELS (preserved)
+// GOVERNANCE, ANALYTICS & REPORTING
+// ============================================
+
+model AuditLog {
+  id            String   @id @default(cuid())
+  actorId       String?
+  actor         User?    @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
+  actorRole     String?
+  action        String
+  resourceType  String
+  resourceId    String?
+  outcome       String   @default("success") // success | denied | failure
+  reason        String?
+  metadata      String?  // Redacted JSON
+  correlationId String?
+  ipAddress     String?
+  createdAt     DateTime @default(now())
+
+  @@index([actorId, createdAt])
+  @@index([resourceType, action])
+  @@index([createdAt])
+}
+
+model AnalyticsEvent {
+  id         String   @id @default(cuid())
+  userId     String?
+  eventType  String   // api_request | page_view | feature_used | scan_completed | scan_failed | advisor_query | onboarding_done
+  feature    String?
+  route      String?
+  region     String?
+  crop       String?
+  metadata   String?  // JSON (no PII/secrets)
+  latencyMs  Int?
+  statusCode Int?
+  createdAt  DateTime @default(now())
+
+  @@index([eventType, createdAt])
+  @@index([feature, createdAt])
+  @@index([userId, createdAt])
+}
+
+model ReportExport {
+  id            String    @id @default(cuid())
+  name          String
+  reportType    String
+  format        String    // csv | xlsx | pdf
+  requestedById String
+  requestedBy   User      @relation("ReportRequester", fields: [requestedById], references: [id], onDelete: Cascade)
+  status        String    @default("ready") // ready | failed | expired | deleted
+  filters       String?   // JSON
+  columns       String?   // JSON array
+  recordCount   Int       @default(0)
+  fileKey       String?
+  fileSizeBytes Int?
+  expiresAt     DateTime?
+  errorMessage  String?
+  downloadCount Int       @default(0)
+  createdAt     DateTime  @default(now())
+
+  @@index([requestedById, createdAt])
+  @@index([reportType, status])
+}
+
+// ============================================
+// CMS MODELS (PRESERVED)
 // ============================================
 
 model Farmer {
-  id                        Int      @id @default(autoincrement())
-  name                      String
-  village                   String
-  state                     String
-  phone                     String
-  joinedDate                DateTime @default(now())
-  yieldImprovementPercent   Float?
-  incomeIncreasePercent     Float?
-  chemicalReductionPercent  Float?
+  id                       Int      @id @default(autoincrement())
+  name                     String
+  village                  String
+  state                    String
+  phone                    String
+  joinedDate               DateTime @default(now())
+  yieldImprovementPercent  Float?
+  incomeIncreasePercent    Float?
+  chemicalReductionPercent Float?
 }
 
 model Solution {
@@ -145,7 +718,7 @@ model Solution {
 
 model AiFeature {
   id          Int     @id @default(autoincrement())
-  featureName String
+  featureName String  @unique
   description String
   iconName    String
   category    String
@@ -154,7 +727,7 @@ model AiFeature {
 
 model ImpactStat {
   id        Int      @id @default(autoincrement())
-  label     String
+  label     String   @unique
   value     String
   unit      String
   updatedAt DateTime @updatedAt
@@ -162,7 +735,7 @@ model ImpactStat {
 
 model Testimonial {
   id         Int    @id @default(autoincrement())
-  farmerName String
+  farmerName String @unique
   village    String
   state      String
   quote      String
@@ -171,8 +744,8 @@ model Testimonial {
 }
 
 model TeamMember {
-  id          Int    @id @default(autoincrement())
-  name        String
+  id          Int     @id @default(autoincrement())
+  name        String  @unique
   role        String
   bio         String
   photoUrl    String
@@ -180,32 +753,45 @@ model TeamMember {
 }
 
 model ContactSubmission {
-  id          Int      @id @default(autoincrement())
-  name        String
-  email       String
-  phone       String
-  message     String
-  submittedAt DateTime @default(now())
-  status      String   @default("new")
+  id             Int       @id @default(autoincrement())
+  name           String
+  email          String
+  phone          String
+  message        String
+  submittedAt    DateTime  @default(now())
+  status         String    @default("new") // new | in_progress | resolved | closed
+  assignedToId   String?
+  resolutionNote String?
+  resolvedAt     DateTime?
+  updatedAt      DateTime  @default(now()) @updatedAt
 }
-
 
 // ============================================
 // MARKET CACHE MODELS
 // ============================================
 
 model MandiPrice {
-  id        String   @id @default(cuid())
-  state     String
-  district  String
-  mandi     String
-  crop      String
-  variety   String?
-  price     Float
-  prevPrice Float?
-  fetchedAt DateTime @default(now())
+  id               String    @id @default(cuid())
+  state            String
+  district         String
+  mandi            String
+  crop             String
+  variety          String    @default("Local")
+  price            Float
+  prevPrice        Float?
+  minPrice         Float?
+  maxPrice         Float?
+  unit             String    @default("Rs/Quintal")
+  source           String    @default("agmarknet") // agmarknet | manual | seed
+  dataStatus       String    @default("seed") // live | delayed | stale | manual | seed
+  reportedDate     DateTime?
+  correctionReason String?
+  updatedById      String?
+  fetchedAt        DateTime  @default(now())
 
   @@unique([state, district, mandi, crop, variety])
+  @@index([state, district, crop])
+  @@index([fetchedAt])
 }
 
 model SystemSetting {
@@ -222,4 +808,22 @@ model PushSubscription {
   p256dh    String
   auth      String
   createdAt DateTime @default(now())
+}
+
+// ============================================
+// WEATHER CACHE MODELS
+// ============================================
+
+model WeatherCache {
+  id           String   @id @default(cuid())
+  latKey       Float    // Rounded to 4 decimal places
+  lonKey       Float    // Rounded to 4 decimal places
+  currentData  String   // JSON
+  forecastData String   // JSON
+  provider     String   @default("openweathermap")
+  errorCount   Int      @default(0)
+  lastError    String?
+  fetchedAt    DateTime @default(now())
+
+  @@unique([latKey, lonKey])
 }

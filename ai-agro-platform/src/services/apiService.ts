@@ -1,323 +1,223 @@
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api';
+import { fetchApi, downloadAuthorizedBlob } from '@/lib/api';
 
-function getToken(): string | null {
-  if (typeof window === 'undefined') return null;
-  return localStorage.getItem('accessToken');
-}
-
-function authHeaders(): HeadersInit {
-  const token = getToken();
-  return {
-    'Content-Type': 'application/json',
-    ...(token ? { Authorization: `Bearer ${token}` } : {}),
-  };
+function qs(params: Record<string, string | number | boolean | undefined | null>) {
+  const sp = new URLSearchParams();
+  Object.entries(params).forEach(([k, v]) => {
+    if (v !== undefined && v !== null && v !== '') sp.append(k, String(v));
+  });
+  const str = sp.toString();
+  return str ? `?${str}` : '';
 }
 
 export const apiService = {
-  // ============================================
-  // CMS Routes (public)
-  // ============================================
-  getStats: async () => {
-    const res = await fetch(`${API_BASE_URL}/stats`, { cache: 'no-store' });
-    if (!res.ok) throw new Error('Failed to fetch stats');
-    return res.json();
-  },
-  getSolutions: async () => {
-    const res = await fetch(`${API_BASE_URL}/solutions`, { cache: 'no-store' });
-    if (!res.ok) throw new Error('Failed to fetch solutions');
-    return res.json();
-  },
-  getFeatures: async () => {
-    const res = await fetch(`${API_BASE_URL}/features`, { cache: 'no-store' });
-    if (!res.ok) throw new Error('Failed to fetch features');
-    return res.json();
-  },
-  getTeam: async () => {
-    const res = await fetch(`${API_BASE_URL}/team`, { cache: 'no-store' });
-    if (!res.ok) throw new Error('Failed to fetch team');
-    return res.json();
-  },
-  getImpact: async () => {
-    const res = await fetch(`${API_BASE_URL}/impact`, { cache: 'no-store' });
-    if (!res.ok) throw new Error('Failed to fetch impact');
-    return res.json();
-  },
-  submitContact: async (data: Record<string, unknown>) => {
-    const res = await fetch(`${API_BASE_URL}/contact`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data),
-    });
-    if (!res.ok) throw new Error('Failed to submit contact');
-    return res.json();
-  },
+  // Public CMS & Content
+  getStats: () => fetchApi('/stats'),
+  getSolutions: () => fetchApi('/solutions'),
+  getFeatures: () => fetchApi('/features'),
+  getTeam: () => fetchApi('/team'),
+  getImpact: () => fetchApi('/impact'),
+  getPublicContent: (type?: string) => fetchApi(`/content${qs({ type })}`),
+  getPublicSchemes: () => fetchApi('/schemes/public'),
+  submitContact: (data: Record<string, unknown>) =>
+    fetchApi('/contact', { method: 'POST', body: JSON.stringify(data) }),
 
-  // ============================================
-  // Disease Scan (authenticated)
-  // ============================================
-  scanImage: async (file: File, cropType?: string, stage1Hint?: string) => {
+  // Account & Security
+  getSessions: () => fetchApi('/auth/sessions'),
+  revokeSession: (id: string) => fetchApi(`/auth/sessions/${id}`, { method: 'DELETE' }),
+  changePassword: (currentPassword: string, newPassword: string) =>
+    fetchApi('/auth/change-password', {
+      method: 'POST',
+      body: JSON.stringify({ currentPassword, newPassword }),
+    }),
+  exportMyData: () => downloadAuthorizedBlob('/auth/export-data'),
+  deleteMyAccount: (confirmation: string) =>
+    fetchApi('/auth/account', { method: 'DELETE', body: JSON.stringify({ confirmation }) }),
+
+  // Disease Scan
+  scanImage: async (file: File, cropType?: string, stage1Hint?: string, farmId?: string, notes?: string) => {
     const formData = new FormData();
     formData.append('image', file);
     if (cropType) formData.append('cropType', cropType);
     if (stage1Hint) formData.append('stage1Hint', stage1Hint);
-
-    const token = getToken();
-    const res = await fetch(`${API_BASE_URL}/scan/detect`, {
-      method: 'POST',
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
-      body: formData,
-    });
-    if (!res.ok) {
-      const data = await res.json();
-      throw new Error(data.error || 'Scan failed');
-    }
-    return res.json();
+    if (farmId) formData.append('farmId', farmId);
+    if (notes) formData.append('notes', notes);
+    return fetchApi('/scan/detect', { method: 'POST', body: formData });
   },
+  getScanHistory: (params: { page?: number; limit?: number; search?: string; crop?: string; status?: string; farmId?: string; from?: string; to?: string } = {}) =>
+    fetchApi(`/scan/history${qs(params)}`),
+  getScan: (id: string) => fetchApi(`/scan/${id}`),
+  deleteScan: (id: string) => fetchApi(`/scan/${id}`, { method: 'DELETE' }),
+  submitScanFeedback: (id: string, feedback: 'helpful' | 'inaccurate', notes?: string) =>
+    fetchApi(`/scan/${id}/feedback`, { method: 'PATCH', body: JSON.stringify({ feedback, notes }) }),
 
-  getScanHistory: async (page = 1, limit = 20) => {
-    const res = await fetch(`${API_BASE_URL}/scan/history?page=${page}&limit=${limit}`, {
-      headers: authHeaders(),
-    });
-    if (!res.ok) throw new Error('Failed to fetch scan history');
-    return res.json();
+  // Chat / Kisan AI Advisor
+  createChat: (title?: string, contextType?: string) =>
+    fetchApi('/chat/new', { method: 'POST', body: JSON.stringify({ title, contextType }) }),
+  sendMessage: (chatId: string, content: string, img?: File, language?: string) => {
+    const formData = new FormData();
+    if (content) formData.append('content', content);
+    if (img) formData.append('image', img);
+    if (language) formData.append('language', language);
+    return fetchApi(`/chat/${chatId}/message`, { method: 'POST', body: formData });
   },
+  getChatHistory: () => fetchApi('/chat/history'),
+  getChat: (id: string) => fetchApi(`/chat/${id}`),
+  deleteChat: (id: string) => fetchApi(`/chat/${id}`, { method: 'DELETE' }),
+  submitChatFeedback: (chatId: string, messageId: string, payload: { feedback?: 'up' | 'down'; flagged?: boolean; flagReason?: string }) =>
+    fetchApi(`/chat/${chatId}/messages/${messageId}/feedback`, { method: 'PATCH', body: JSON.stringify(payload) }),
 
-  getScan: async (id: string) => {
-    const res = await fetch(`${API_BASE_URL}/scan/${id}`, {
-      headers: authHeaders(),
-    });
-    if (!res.ok) throw new Error('Failed to fetch scan');
-    return res.json();
+  // Weather
+  getWeatherBundle: (lat?: number, lon?: number) => fetchApi(`/weather/bundle${qs({ lat, lon })}`),
+  getCurrentWeather: (lat?: number, lon?: number) => fetchApi(`/weather/current${qs({ lat, lon })}`),
+  getWeatherForecast: (lat?: number, lon?: number) => fetchApi(`/weather/forecast${qs({ lat, lon })}`),
+  getSprayWindow: (lat?: number, lon?: number) => fetchApi(`/weather/spray-window${qs({ lat, lon })}`),
+
+  // Market Prices
+  getMarketPricesMeta: (params: { state?: string; district?: string; crop?: string; market?: string; search?: string; from?: string; to?: string; limit?: number } = {}) =>
+    fetchApi(`/market/prices${qs({ ...params, includeMeta: true })}`),
+  getMarketPrices: (state?: string, district?: string, crop?: string) =>
+    fetchApi(`/market/prices${qs({ state, district, crop })}`),
+  getMarketStates: () => fetchApi('/market/states'),
+  getAvailableCrops: () => fetchApi('/market/crops'),
+  getAvailableDistricts: (state?: string) => fetchApi(`/market/districts${qs({ state })}`),
+
+  // Calendar (AI Suggestions + Voice Parser + Persisted CRUD)
+  getCropCalendar: (data: { crop: string; sowingDate: string; region: string; language?: string }) =>
+    fetchApi('/calendar/generate', { method: 'POST', body: JSON.stringify(data) }),
+  parseVoiceCalendarTask: (transcript: string, language?: string) =>
+    fetchApi('/calendar/parse-voice', { method: 'POST', body: JSON.stringify({ transcript, language }) }),
+  getCalendarEvents: (params: { farmId?: string; crop?: string; activityType?: string; status?: string; from?: string; to?: string } = {}) =>
+    fetchApi(`/calendar/events${qs(params)}`),
+  createCalendarEvent: (payload: Record<string, unknown>) =>
+    fetchApi('/calendar/events', { method: 'POST', body: JSON.stringify(payload) }),
+  updateCalendarEvent: (id: string, payload: Record<string, unknown>) =>
+    fetchApi(`/calendar/events/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }),
+  deleteCalendarEvent: (id: string) =>
+    fetchApi(`/calendar/events/${id}`, { method: 'DELETE' }),
+
+  // Fertilizer
+  getFertilizerRecommendation: (data: Record<string, unknown>) =>
+    fetchApi('/fertilizer/recommend', { method: 'POST', body: JSON.stringify(data) }),
+  getFertilizerHistory: () => fetchApi('/fertilizer/history'),
+  deleteFertilizerPlan: (id: string) => fetchApi(`/fertilizer/${id}`, { method: 'DELETE' }),
+
+  // Pest Monitoring
+  getPestRiskPrediction: (data: Record<string, unknown>) =>
+    fetchApi('/pest/predict', { method: 'POST', body: JSON.stringify(data) }),
+  getPestObservations: () => fetchApi('/pest/observations'),
+  createPestObservation: (payload: { crop: string; pestName: string; severity?: string; description?: string; locationLabel?: string; farmId?: string; image?: File }) => {
+    const fd = new FormData();
+    fd.append('crop', payload.crop);
+    fd.append('pestName', payload.pestName);
+    if (payload.severity) fd.append('severity', payload.severity);
+    if (payload.description) fd.append('description', payload.description);
+    if (payload.locationLabel) fd.append('locationLabel', payload.locationLabel);
+    if (payload.farmId) fd.append('farmId', payload.farmId);
+    if (payload.image) fd.append('image', payload.image);
+    return fetchApi('/pest/observations', { method: 'POST', body: fd });
   },
+  updatePestObservationStatus: (id: string, status: string) =>
+    fetchApi(`/pest/observations/${id}`, { method: 'PATCH', body: JSON.stringify({ status }) }),
+  deletePestObservation: (id: string) => fetchApi(`/pest/observations/${id}`, { method: 'DELETE' }),
 
-  // ============================================
-  // Chat (localStorage mocked)
-  // ============================================
-  createChat: async (title?: string) => {
-    const chats = JSON.parse(localStorage.getItem('kisan_chats') || '[]');
-    const newChat = { id: Date.now().toString(), title: title || 'New Conversation', updatedAt: new Date().toISOString(), messages: [] };
-    chats.unshift(newChat);
-    localStorage.setItem('kisan_chats', JSON.stringify(chats));
-    return { chat: newChat };
-  },
+  // Yield Estimator
+  getYieldEstimate: (data: Record<string, unknown>) =>
+    fetchApi('/yield/estimate', { method: 'POST', body: JSON.stringify(data) }),
+  getYieldHistory: () => fetchApi('/yield/history'),
+  deleteYieldEstimate: (id: string) => fetchApi(`/yield/${id}`, { method: 'DELETE' }),
 
-  sendMessage: async (chatId: string, content: string, _img?: File) => {
-    const chats = JSON.parse(localStorage.getItem('kisan_chats') || '[]');
-    const chatIndex = chats.findIndex((c: { id: string }) => c.id === chatId);
-    if (chatIndex === -1) throw new Error('Chat not found');
-    
-    const userMessage = {
-      id: Date.now().toString(),
-      role: 'user' as const,
-      content: content,
-      createdAt: new Date().toISOString()
-    };
-    chats[chatIndex].messages.push(userMessage);
+  // Government Schemes
+  getSchemesList: (params: { search?: string; scope?: string; state?: string; crop?: string } = {}) =>
+    fetchApi(`/scheme/list${qs(params)}`),
+  getGovernmentSchemes: (data: Record<string, unknown>) =>
+    fetchApi('/scheme/find', { method: 'POST', body: JSON.stringify(data) }),
 
-    let assistantText = '';
-    try {
-      const res = await fetch(`/api/chat`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          message: content,
-          history: chats[chatIndex].messages.slice(0, -1).map((m: { role: string; content: string }) => ({ role: m.role, content: m.content })),
-          cropType: 'Unknown',
-          state: 'Unknown',
-          district: 'Unknown',
-          language: 'en'
-        })
-      });
-      
-      const reader = res.body?.getReader();
-      const decoder = new TextDecoder();
-      if (reader) {
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          assistantText += decoder.decode(value, { stream: true });
-        }
-      }
-    } catch (e) {
-      console.error(e);
-      assistantText = 'Sorry, there was an error connecting to the AI.';
-    }
+  // Farms & Connected Manual Farm Records
+  getFarms: (includeArchived = false) => fetchApi(`/farms${qs({ includeArchived })}`),
+  getFarm: (id: string) => fetchApi(`/farms/${id}`),
+  createFarm: (data: Record<string, unknown>) =>
+    fetchApi('/farms', { method: 'POST', body: JSON.stringify(data) }),
+  updateFarm: (id: string, data: Record<string, unknown>) =>
+    fetchApi(`/farms/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+  deleteFarm: (id: string) => fetchApi(`/farms/${id}`, { method: 'DELETE' }),
 
-    const assistantMessage = {
-      id: (Date.now() + 1).toString(),
-      role: 'assistant' as const,
-      content: assistantText,
-      createdAt: new Date().toISOString()
-    };
-    
-    chats[chatIndex].messages.push(assistantMessage);
-    chats[chatIndex].updatedAt = new Date().toISOString();
-    localStorage.setItem('kisan_chats', JSON.stringify(chats));
+  getFarmSnapshot: (farmId: string) => fetchApi(`/farm-records/snapshot/${farmId}`),
+  getFarmTimeline: (farmId?: string, limit = 25) => fetchApi(`/farm-records/timeline${qs({ farmId, limit })}`),
+  getSoilRecords: (farmId?: string) => fetchApi(`/farm-records/soil${qs({ farmId })}`),
+  createSoilRecord: (payload: Record<string, unknown>) =>
+    fetchApi('/farm-records/soil', { method: 'POST', body: JSON.stringify(payload) }),
+  updateSoilRecord: (id: string, payload: Record<string, unknown>) =>
+    fetchApi(`/farm-records/soil/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }),
+  deleteSoilRecord: (id: string) => fetchApi(`/farm-records/soil/${id}`, { method: 'DELETE' }),
+  getFertilizerApps: (farmId?: string) => fetchApi(`/farm-records/fertilizer${qs({ farmId })}`),
+  createFertilizerApp: (payload: Record<string, unknown>) =>
+    fetchApi('/farm-records/fertilizer', { method: 'POST', body: JSON.stringify(payload) }),
+  updateFertilizerApp: (id: string, payload: Record<string, unknown>) =>
+    fetchApi(`/farm-records/fertilizer/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }),
+  deleteFertilizerApp: (id: string) => fetchApi(`/farm-records/fertilizer/${id}`, { method: 'DELETE' }),
+  getIrrigationRecords: (farmId?: string) => fetchApi(`/farm-records/irrigation${qs({ farmId })}`),
+  createIrrigationRecord: (payload: Record<string, unknown>) =>
+    fetchApi('/farm-records/irrigation', { method: 'POST', body: JSON.stringify(payload) }),
+  deleteIrrigationRecord: (id: string) => fetchApi(`/farm-records/irrigation/${id}`, { method: 'DELETE' }),
+  getCropCycles: (farmId?: string) => fetchApi(`/farm-records/crop-cycles${qs({ farmId })}`),
+  createCropCycle: (payload: Record<string, unknown>) =>
+    fetchApi('/farm-records/crop-cycles', { method: 'POST', body: JSON.stringify(payload) }),
+  updateCropCycle: (id: string, payload: Record<string, unknown>) =>
+    fetchApi(`/farm-records/crop-cycles/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }),
 
-    return { userMessage, assistantMessage };
-  },
+  // Notifications & Alerts
+  getNotifications: () => fetchApi('/notifications'),
+  markNotificationRead: (id: string) => fetchApi(`/notifications/${id}/read`, { method: 'PATCH' }),
+  markAllNotificationsRead: () => fetchApi('/notifications/read-all', { method: 'POST' }),
+  getActiveAlerts: (state?: string) => fetchApi(`/notifications/active-alerts${qs({ state })}`),
 
-  getChatHistory: async () => {
-    return JSON.parse(localStorage.getItem('kisan_chats') || '[]').map((c: { id: string; title: string; updatedAt: string }) => ({
-      id: c.id,
-      title: c.title,
-      updatedAt: c.updatedAt
-    }));
-  },
+  // Admin Portal APIs
+  getAdminMe: () => fetchApi('/admin/me'),
+  getAdminOverview: (days = 30) => fetchApi(`/admin/overview${qs({ days })}`),
+  getAdminStats: () => fetchApi('/admin/stats'),
+  getAdminUsers: (params: Record<string, string | number | undefined> = {}) => fetchApi(`/admin/users${qs(params)}`),
+  updateAdminUserStatus: (id: string, status: 'active' | 'suspended', reason: string) =>
+    fetchApi(`/admin/users/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status, reason }) }),
+  updateAdminUserRole: (id: string, role: string, reason: string) =>
+    fetchApi(`/admin/users/${id}/role`, { method: 'PATCH', body: JSON.stringify({ role, reason }) }),
+  getAdminSupport: (params: Record<string, string | number | undefined> = {}) => fetchApi(`/admin/support${qs(params)}`),
+  updateAdminSupport: (id: number, status: string, resolutionNote?: string) =>
+    fetchApi(`/admin/support/${id}`, { method: 'PATCH', body: JSON.stringify({ status, resolutionNote }) }),
+  getAdminFarms: (params: Record<string, string | number | undefined> = {}) => fetchApi(`/admin/farms${qs(params)}`),
+  getAdminScans: (params: Record<string, string | number | undefined> = {}) => fetchApi(`/admin/scans${qs(params)}`),
+  reviewAdminScan: (id: string, payload: { reviewStatus: string; confirmedDisease?: string; correctionReason?: string }) =>
+    fetchApi(`/admin/scans/${id}/review`, { method: 'PATCH', body: JSON.stringify(payload) }),
+  getAdminAdvisor: (flagged = false) => fetchApi(`/admin/advisor${qs({ flagged })}`),
+  getAdminWeather: () => fetchApi('/admin/weather'),
+  getAdminAlerts: () => fetchApi('/admin/alerts'),
+  createAdminAlert: (payload: Record<string, unknown>) =>
+    fetchApi('/admin/alerts', { method: 'POST', body: JSON.stringify(payload) }),
+  updateAdminAlertStatus: (id: string, status: string) =>
+    fetchApi(`/admin/alerts/${id}`, { method: 'PATCH', body: JSON.stringify({ status }) }),
+  getAdminMarket: (params: Record<string, string | number | undefined> = {}) => fetchApi(`/admin/market${qs(params)}`),
+  correctAdminMarketPrice: (id: string, payload: { price: number; unit?: string; correctionReason: string }) =>
+    fetchApi(`/admin/market/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }),
+  triggerAdminMarketSync: () => fetchApi('/admin/market/sync', { method: 'POST' }),
+  getAdminContent: () => fetchApi('/admin/content'),
+  createAdminScheme: (payload: Record<string, unknown>) =>
+    fetchApi('/admin/content/schemes', { method: 'POST', body: JSON.stringify(payload) }),
+  updateAdminSchemeStatus: (id: string, status: string) =>
+    fetchApi(`/admin/content/schemes/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status }) }),
+  createAdminContentItem: (payload: Record<string, unknown>) =>
+    fetchApi('/admin/content/items', { method: 'POST', body: JSON.stringify(payload) }),
+  updateAdminContentItemStatus: (id: string, status: string) =>
+    fetchApi(`/admin/content/items/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status }) }),
+  getAdminAnalytics: (params: Record<string, string | number | undefined> = {}) => fetchApi(`/admin/analytics${qs(params)}`),
+  getReportDefinitions: () => fetchApi('/admin/reports/definitions'),
+  previewReport: (payload: { reportType: string; filters?: Record<string, unknown>; columns?: string[] }) =>
+    fetchApi('/admin/reports/preview', { method: 'POST', body: JSON.stringify(payload) }),
+  exportReport: (payload: { reportType: string; format: 'csv' | 'xlsx' | 'pdf'; filters?: Record<string, unknown>; columns?: string[]; name?: string }) =>
+    downloadAuthorizedBlob('/admin/reports/export', { method: 'POST', body: JSON.stringify(payload) }),
+  getReportHistory: () => fetchApi('/admin/reports/history'),
+  downloadStoredReport: (id: string) => downloadAuthorizedBlob(`/admin/reports/${id}/download`),
+  getAdminAuditLogs: (params: Record<string, string | number | undefined> = {}) => fetchApi(`/admin/audit-logs${qs(params)}`),
+  getAdminSystem: () => fetchApi('/admin/system'),
+  getAdminSettings: () => fetchApi('/admin/settings'),
 
-  getChat: async (id: string) => {
-    const chats = JSON.parse(localStorage.getItem('kisan_chats') || '[]');
-    const chat = chats.find((c: { id: string }) => c.id === id);
-    if (!chat) throw new Error('Chat not found');
-    return chat;
-  },
-
-  deleteChat: async (id: string) => {
-    let chats = JSON.parse(localStorage.getItem('kisan_chats') || '[]');
-    chats = chats.filter((c: { id: string }) => c.id !== id);
-    localStorage.setItem('kisan_chats', JSON.stringify(chats));
-    return { success: true };
-  },
-
-  // ============================================
-  // Weather (public)
-  // ============================================
-  getCurrentWeather: async (lat?: number, lon?: number) => {
-    const params = new URLSearchParams();
-    if (lat) params.append('lat', String(lat));
-    if (lon) params.append('lon', String(lon));
-    const res = await fetch(`${API_BASE_URL}/weather/current?${params}`);
-    if (!res.ok) throw new Error('Failed to fetch weather');
-    return res.json();
-  },
-
-  getWeatherForecast: async (lat?: number, lon?: number) => {
-    const params = new URLSearchParams();
-    if (lat) params.append('lat', String(lat));
-    if (lon) params.append('lon', String(lon));
-    const res = await fetch(`${API_BASE_URL}/weather/forecast?${params}`);
-    if (!res.ok) throw new Error('Failed to fetch forecast');
-    return res.json();
-  },
-
-  getSprayWindow: async (lat?: number, lon?: number) => {
-    const params = new URLSearchParams();
-    if (lat) params.append('lat', String(lat));
-    if (lon) params.append('lon', String(lon));
-    const res = await fetch(`${API_BASE_URL}/weather/spray-window?${params}`);
-    if (!res.ok) throw new Error('Failed to fetch spray window');
-    return res.json();
-  },
-
-  // ============================================
-  // Market Prices (public)
-  // ============================================
-  getMarketPrices: async (state?: string, district?: string, crop?: string) => {
-    const params = new URLSearchParams();
-    if (state) params.append('state', state);
-    if (district) params.append('district', district);
-    if (crop) params.append('crop', crop);
-    
-    const res = await fetch(`${API_BASE_URL}/market/prices?${params}`);
-    if (!res.ok) throw new Error('Failed to fetch market prices');
-    return res.json();
-  },
-
-  getAvailableCrops: async () => {
-    const res = await fetch(`${API_BASE_URL}/market/crops`);
-    if (!res.ok) throw new Error('Failed to fetch available crops');
-    return res.json();
-  },
-
-  getAvailableDistricts: async (state?: string) => {
-    const params = new URLSearchParams();
-    if (state) params.append('state', state);
-    const res = await fetch(`${API_BASE_URL}/market/districts?${params}`);
-    if (!res.ok) throw new Error('Failed to fetch available districts');
-    return res.json();
-  },
-
-  // ============================================
-  // Smart Farming (authenticated)
-  // ============================================
-  getFertilizerRecommendation: async (data: Record<string, unknown>) => {
-    const res = await fetch(`${API_BASE_URL}/fertilizer/recommend`, {
-      method: 'POST',
-      headers: authHeaders(),
-      body: JSON.stringify(data),
-    });
-    if (!res.ok) {
-      const errData = await res.json().catch(() => ({}));
-      throw new Error(errData.error || 'Failed to get recommendation');
-    }
-    return res.json();
-  },
-
-  getPestRiskPrediction: async (data: Record<string, unknown>) => {
-    const res = await fetch(`${API_BASE_URL}/pest/predict`, {
-      method: 'POST',
-      headers: authHeaders(),
-      body: JSON.stringify(data),
-    });
-    if (!res.ok) {
-      const errData = await res.json().catch(() => ({}));
-      throw new Error(errData.error || 'Failed to get prediction');
-    }
-    return res.json();
-  },
-
-  getCropCalendar: async (data: { crop: string; sowingDate: string; region: string }) => {
-    const res = await fetch(`${API_BASE_URL}/calendar/generate`, {
-      method: 'POST',
-      headers: authHeaders(),
-      body: JSON.stringify(data),
-    });
-    if (!res.ok) {
-      const errData = await res.json().catch(() => ({}));
-      throw new Error(errData.error || 'Failed to generate calendar');
-    }
-    return res.json();
-  },
-
-  getYieldEstimate: async (data: Record<string, unknown>) => {
-    const res = await fetch(`${API_BASE_URL}/yield/estimate`, {
-      method: 'POST',
-      headers: authHeaders(),
-      body: JSON.stringify(data),
-    });
-    if (!res.ok) {
-      const errData = await res.json().catch(() => ({}));
-      throw new Error(errData.error || 'Failed to estimate yield');
-    }
-    return res.json();
-  },
-
-  getGovernmentSchemes: async (data: Record<string, unknown>) => {
-    const res = await fetch(`${API_BASE_URL}/scheme/find`, {
-      method: 'POST',
-      headers: authHeaders(),
-      body: JSON.stringify(data),
-    });
-    if (!res.ok) {
-      const errData = await res.json().catch(() => ({}));
-      throw new Error(errData.error || 'Failed to find schemes');
-    }
-    return res.json();
-  },
-
-  getAdminStats: async () => {
-    const res = await fetch(`${API_BASE_URL}/admin/stats`, {
-      headers: authHeaders(),
-    });
-    if (!res.ok) throw new Error('Failed to fetch admin stats');
-    return res.json();
-  },
-
-  // ============================================
-  // Health check
-  // ============================================
-  healthCheck: async () => {
-    const res = await fetch(`${API_BASE_URL}/health`);
-    return res.json();
-  },
+  healthCheck: () => fetchApi('/health'),
 };

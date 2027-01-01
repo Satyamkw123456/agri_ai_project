@@ -1,157 +1,241 @@
-export default function Page() {
+'use client';
+
+import {
+  AreaChart,
+  Area,
+  XAxis,
+  YAxis,
+  Tooltip,
+  ResponsiveContainer,
+  CartesianGrid,
+} from 'recharts';
+import {
+  CloudSun,
+  Droplets,
+  Wind,
+  Thermometer,
+  RefreshCw,
+  AlertTriangle,
+  Sparkles,
+  MapPin,
+} from 'lucide-react';
+import Link from 'next/link';
+import { useAppSelector } from '@/store/hooks';
+import { useFarmerContext } from '@/components/dashboard/FarmerContext';
+import { useWeatherBundle } from '@/hooks/useLiveFeeds';
+import {
+  PageHeader,
+  DSCard,
+  DSCardHeader,
+  DSCardContent,
+  DSButton,
+  DataStatusBadge,
+  Badge,
+  InfoBanner,
+  ErrorBanner,
+  EmptyState,
+  LoadingSkeleton,
+} from '@/components/ui/primitives';
+
+export default function WeatherPage() {
+  const { user } = useAppSelector((state) => state.auth);
+  const { selectedFarm } = useFarmerContext();
+  const { data, loading, error, reload } = useWeatherBundle(
+    selectedFarm?.latitude,
+    selectedFarm?.longitude
+  );
+
+  const convertTemp = (c: number | null | undefined) => {
+    if (c == null) return '--';
+    return user?.tempUnit === 'F' ? `${Math.round((c * 9) / 5 + 32)}°F` : `${Math.round(c)}°C`;
+  };
+
+  const chartData = (data?.forecast || []).map((d) => ({
+    day: new Date(d.date).toLocaleDateString('default', { weekday: 'short', day: 'numeric' }),
+    max: user?.tempUnit === 'F' ? Math.round((d.tempMax * 9) / 5 + 32) : d.tempMax,
+    min: user?.tempUnit === 'F' ? Math.round((d.tempMin * 9) / 5 + 32) : d.tempMin,
+    rainMm: d.precipitation,
+    rainProb: d.precipProbability,
+  }));
+
   return (
-    <main className="grow w-full max-w-[1440px] mx-auto grid grid-cols-1 md:grid-cols-12 gap-gutter px-margin-mobile md:px-margin-desktop py-lg md:py-xl">
-{/*  Main Content Area  */}
-<div className="md:col-span-8 lg:col-span-9 flex flex-col gap-lg">
-{/*  Hero Dashboard  */}
-<div className="rounded-2xl hero-glass p-xl text-on-primary shadow-[0px_4px_20px_rgba(27,67,50,0.15)] relative overflow-hidden">
-<div className="absolute top-0 right-0 opacity-20 pointer-events-none">
-<svg className="animate-[spin_60s_linear_infinite]" height="300" viewBox="0 0 100 100" width="300"><path d="M50 10 L50 90 M10 50 L90 50 M22 22 L78 78 M22 78 L78 22" stroke="white" strokeDasharray="2,2" strokeWidth="0.5"></path></svg>
-</div>
-<div className="relative z-10 flex flex-col md:flex-row justify-between items-start md:items-end gap-lg">
-<div>
-<h1 className="font-display-lg text-display-lg mb-base">Precision Earth Intelligence</h1>
-<p className="font-body-lg text-body-lg text-primary-fixed-dim">Real-time microclimate data &amp; predictive models for Field Sector Alpha.</p>
-</div>
-<div className="flex items-center gap-sm bg-primary/40 backdrop-blur-md rounded-lg p-sm border border-primary-fixed/20">
-<span className="material-symbols-outlined text-secondary-fixed text-4xl" style={{ fontVariationSettings: "'FILL' 1" }}>partly_cloudy_day</span>
-<div>
-<div className="font-headline-lg text-headline-lg leading-none">24°C</div>
-<div className="font-label-sm text-label-sm text-primary-fixed-dim">Humidity 62%</div>
-</div>
-</div>
-</div>
-</div>
-{/*  Trend Charts Card  */}
-<div className="bg-surface-container-lowest rounded-2xl shadow-[0px_4px_20px_rgba(27,67,50,0.08)] p-lg flex flex-col">
-<div className="flex justify-between items-center mb-lg pb-sm border-b border-outline-variant/30">
-<h2 className="font-headline-md text-headline-md text-on-surface flex items-center gap-xs">
-<span className="material-symbols-outlined text-secondary">trending_up</span>
-                        7-Day Microclimate Trends
-                    </h2>
-<div className="flex gap-sm">
-<button className="px-sm py-xs rounded-full bg-secondary-container text-on-secondary-container font-label-sm text-label-sm">Temp</button>
-<button className="px-sm py-xs rounded-full bg-surface-variant text-on-surface-variant font-label-sm text-label-sm">Moisture</button>
-</div>
-</div>
-<div className="w-full h-64 relative">
-{/*  Placeholder for Chart  */}
-<svg className="w-full h-full" preserveAspectRatio="none" viewBox="0 0 1000 200">
-<defs>
-<linearGradient id="gradient-primary" x1="0" x2="0" y1="0" y2="1">
-<stop offset="0%" stopColor="#D4742C" stopOpacity="0.4"></stop>
-<stop offset="100%" stopColor="#D4742C" stopOpacity="0"></stop>
-</linearGradient>
-</defs>
-{/*  Grid lines  */}
-<line stroke="#e4e2dd" strokeDasharray="4" strokeWidth="1" x1="0" x2="1000" y1="50" y2="50"></line>
-<line stroke="#e4e2dd" strokeDasharray="4" strokeWidth="1" x1="0" x2="1000" y1="100" y2="100"></line>
-<line stroke="#e4e2dd" strokeDasharray="4" strokeWidth="1" x1="0" x2="1000" y1="150" y2="150"></line>
-{/*  Area  */}
-<path className="chart-area" d="M0,150 L100,120 L200,130 L300,90 L400,110 L500,60 L600,80 L700,40 L800,70 L900,30 L1000,50 L1000,200 L0,200 Z"></path>
-{/*  Line  */}
-<path className="chart-line" d="M0,150 L100,120 L200,130 L300,90 L400,110 L500,60 L600,80 L700,40 L800,70 L900,30 L1000,50"></path>
-</svg>
-{/*  X-Axis Labels  */}
-<div className="absolute bottom-0 w-full flex justify-between px-md transform translate-y-full pt-xs text-outline font-label-sm text-label-sm">
-<span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span>
-</div>
-</div>
-</div>
-{/*  Bento Grid: Spray Calendar & Alerts  */}
-<div className="grid grid-cols-1 lg:grid-cols-2 gap-lg mt-md">
-{/*  Spray Calendar  */}
-<div className="bg-surface-container-lowest rounded-2xl shadow-[0px_4px_20px_rgba(27,67,50,0.08)] p-lg">
-<div className="flex justify-between items-center mb-md pb-sm border-b border-outline-variant/30">
-<h3 className="font-headline-md text-headline-md text-on-surface">Optimal Spray Windows</h3>
-<span className="material-symbols-outlined text-outline">calendar_month</span>
-</div>
-<div className="space-y-sm">
-<div className="flex items-center justify-between p-sm rounded-lg bg-secondary-container/30 border border-secondary/20">
-<div className="flex items-center gap-sm">
-<div className="w-2 h-12 bg-[#D4742C] rounded-full"></div>
-<div>
-<p className="font-label-md text-label-md text-on-surface">Today, 05:00 - 08:00</p>
-<p className="font-body-md text-body-md text-on-surface-variant">Low wind (2km/h), High humidity</p>
-</div>
-</div>
-<span className="px-sm py-base bg-[#D4742C]/10 text-[#D4742C] rounded-full font-label-sm text-label-sm font-bold">Ideal</span>
-</div>
-<div className="flex items-center justify-between p-sm rounded-lg bg-surface-variant/50">
-<div className="flex items-center gap-sm">
-<div className="w-2 h-12 bg-outline rounded-full"></div>
-<div>
-<p className="font-label-md text-label-md text-outline">Tomorrow, 14:00 - 17:00</p>
-<p className="font-body-md text-body-md text-outline">High wind risk (15km/h)</p>
-</div>
-</div>
-<span className="px-sm py-base bg-error-container text-on-error-container rounded-full font-label-sm text-label-sm font-bold">Avoid</span>
-</div>
-</div>
-</div>
-{/*  Crop Alerts  */}
-<div className="bg-surface-container-lowest rounded-2xl shadow-[0px_4px_20px_rgba(27,67,50,0.08)] p-lg">
-<div className="flex justify-between items-center mb-md pb-sm border-b border-outline-variant/30">
-<h3 className="font-headline-md text-headline-md text-on-surface">Risk Radar</h3>
-<span className="material-symbols-outlined text-outline">warning</span>
-</div>
-<ul className="space-y-md">
-<li className="flex gap-sm items-start">
-<span className="material-symbols-outlined text-error mt-1">pest_control</span>
-<div>
-<p className="font-label-md text-label-md text-on-surface">Aphid Risk High</p>
-<p className="font-body-md text-body-md text-on-surface-variant">Sustained warmth and humidity favor rapid population growth in Sector B.</p>
-</div>
-</li>
-<li className="flex gap-sm items-start">
-<span className="material-symbols-outlined text-on-tertiary-container mt-1">water_drop</span>
-<div>
-<p className="font-label-md text-label-md text-on-surface">Soil Moisture Deficit</p>
-<p className="font-body-md text-body-md text-on-surface-variant">Root zone depletion reaching 40% threshold. Recommend irrigation cycle.</p>
-</div>
-</li>
-</ul>
-</div>
-</div>
-</div>
-{/*  Sidebar / AI Advisor  */}
-<aside className="md:col-span-4 lg:col-span-3 flex flex-col gap-lg">
-<div className="bg-surface-container-lowest rounded-2xl shadow-[0px_4px_20px_rgba(27,67,50,0.08)] flex flex-col h-full overflow-hidden">
-<div className="bg-primary p-lg text-on-primary">
-<div className="flex items-center gap-sm mb-sm">
-<span className="material-symbols-outlined text-secondary-fixed text-3xl">smart_toy</span>
-<h2 className="font-headline-md text-headline-md">Agro-AI Advisor</h2>
-</div>
-<p className="font-body-md text-body-md text-primary-fixed-dim">Synthesizing telemetry &amp; satellite data for actionable insights.</p>
-</div>
-<div className="p-lg grow flex flex-col gap-md overflow-y-auto">
-{/*  AI Insight Cards  */}
-<div className="bg-surface-container-low rounded-xl p-md border border-outline-variant/30 relative">
-<div className="absolute top-md right-md w-2 h-2 rounded-full bg-secondary"></div>
-<h4 className="font-label-md text-label-md text-on-surface mb-xs flex items-center gap-xs">
-<span className="material-symbols-outlined text-[18px]">psychology</span> Action Recommended
-                        </h4>
-<p className="font-body-md text-body-md text-on-surface-variant mb-sm">Current thermal units (GDD) indicate optimal timing for second nitrogen application on winter wheat.</p>
-<button className="w-full py-sm bg-[#D4742C] text-white rounded-xl font-label-md text-label-md transition hover:bg-[#b86121]">Schedule Application</button>
-</div>
-<div className="bg-surface-container-low rounded-xl p-md border border-outline-variant/30">
-<h4 className="font-label-md text-label-md text-on-surface mb-xs flex items-center gap-xs">
-<span className="material-symbols-outlined text-[18px]">eco</span> Crop Health Index
-                        </h4>
-<div className="flex items-center gap-md my-sm">
-<div className="relative w-16 h-16">
-<svg className="w-full h-full transform -rotate-90" viewBox="0 0 36 36">
-<path d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="#e4e2dd" strokeWidth="4"></path>
-<path d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="#2c694e" strokeDasharray="92, 100" strokeLinecap="round" strokeWidth="4"></path>
-</svg>
-<div className="absolute inset-0 flex items-center justify-center font-label-md text-label-md font-bold text-primary">92</div>
-</div>
-<p className="font-body-md text-body-md text-on-surface-variant flex-1">Vigor remains high. NDVI imagery shows consistent canopy density.</p>
-</div>
-</div>
-</div>
-</div>
-</aside>
-</main>
+    <div className="max-w-7xl mx-auto px-4 md:px-6 lg:px-8 py-6 space-y-6">
+      <PageHeader
+        breadcrumbs={[{ label: 'Dashboard', href: '/dashboard' }, { label: 'Weather Intelligence' }]}
+        title="Weather Intelligence"
+        description={
+          selectedFarm
+            ? `Provider forecast for ${selectedFarm.name} (${selectedFarm.latitude?.toFixed(2) ?? 'default'}, ${selectedFarm.longitude?.toFixed(2) ?? 'default'}).`
+            : 'Using default reference coordinates (Pune). Register a farm plot to view your exact farm forecast.'
+        }
+        actions={
+          <>
+            <DataStatusBadge status={loading ? 'cache' : data?.source} />
+            <DSButton size="sm" variant="outline" onClick={reload}>
+              <RefreshCw className="w-4 h-4" /> Refresh
+            </DSButton>
+          </>
+        }
+      />
+
+      {!selectedFarm?.latitude && (
+        <InfoBanner tone="info">
+          No farm GPS coordinates selected. Showing regional fallback coordinates.{' '}
+          <Link href="/dashboard/farms" className="font-bold underline">Pin your farm location</Link> for localized forecasts.
+        </InfoBanner>
+      )}
+
+      {error && <ErrorBanner message={error.message} onRetry={reload} />}
+
+      {loading ? (
+        <div className="grid md:grid-cols-4 gap-4">
+          {[1, 2, 3, 4].map((i) => <LoadingSkeleton key={i} className="h-28" />)}
+        </div>
+      ) : data?.source === 'unconfigured' ? (
+        <EmptyState
+          icon={<CloudSun className="w-6 h-6" />}
+          title="Live weather feed unavailable"
+          description="Live forecasts are not currently connected for this workspace. Please try again later or check local weather advisories before spraying."
+        />
+      ) : (
+        <>
+          <div className="flex items-center justify-between flex-wrap gap-2 text-xs text-[#536B72]">
+            <span className="inline-flex items-center gap-1.5">
+              <MapPin className="w-3.5 h-3.5 text-[#237A3B]" />
+              Provider: <strong className="text-[#172D32]">{data?.provider}</strong>
+              {data?.current?.placeName ? ` · Station: ${data.current.placeName}` : ''}
+            </span>
+            <span>
+              Last updated: <strong>{data?.lastUpdated ? new Date(data.lastUpdated).toLocaleString() : '—'}</strong>
+            </span>
+          </div>
+
+          {/* Current Metrics */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <DSCard className="p-5">
+              <div className="flex items-center justify-between text-xs font-semibold text-[#536B72] uppercase">
+                <span>Temperature</span><Thermometer className="w-4 h-4 text-[#C26B2B]" />
+              </div>
+              <p className="text-3xl font-extrabold text-[#172D32] mt-2 tabular-nums">{convertTemp(data?.current?.temperature)}</p>
+              <p className="text-xs text-[#536B72] mt-1 capitalize">{data?.current?.condition}</p>
+            </DSCard>
+            <DSCard className="p-5">
+              <div className="flex items-center justify-between text-xs font-semibold text-[#536B72] uppercase">
+                <span>Feels Like</span><CloudSun className="w-4 h-4 text-[#237A3B]" />
+              </div>
+              <p className="text-3xl font-extrabold text-[#172D32] mt-2 tabular-nums">{convertTemp(data?.current?.feelsLike)}</p>
+              <p className="text-xs text-[#536B72] mt-1">Apparent surface temperature</p>
+            </DSCard>
+            <DSCard className="p-5">
+              <div className="flex items-center justify-between text-xs font-semibold text-[#536B72] uppercase">
+                <span>Humidity</span><Droplets className="w-4 h-4 text-[#1D74A8]" />
+              </div>
+              <p className="text-3xl font-extrabold text-[#172D32] mt-2 tabular-nums">{data?.current?.humidity ?? '--'}%</p>
+              <p className="text-xs text-[#536B72] mt-1">Rain (1h): {data?.current?.precipitation ?? 0} mm</p>
+            </DSCard>
+            <DSCard className="p-5">
+              <div className="flex items-center justify-between text-xs font-semibold text-[#536B72] uppercase">
+                <span>Wind Speed</span><Wind className="w-4 h-4 text-[#0E4D5C]" />
+              </div>
+              <p className="text-3xl font-extrabold text-[#172D32] mt-2 tabular-nums">{data?.current?.windSpeed ?? '--'} km/h</p>
+              <p className="text-xs text-[#536B72] mt-1">Spray limit: &lt; 15 km/h</p>
+            </DSCard>
+          </div>
+
+          {/* Alerts */}
+          {data?.alerts && data.alerts.length > 0 && (
+            <div className="space-y-2">
+              {data.alerts.map((al, i) => (
+                <div key={i} className="p-4 rounded-2xl bg-[#FBF3DE] border border-[#EED59B] flex items-start gap-3">
+                  <AlertTriangle className="w-5 h-5 text-[#C26B2B] shrink-0 mt-0.5" />
+                  <div className="text-sm">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <strong className="text-[#172D32]">{al.title}</strong>
+                      <Badge tone="amber">Forecast-derived</Badge>
+                    </div>
+                    <p className="text-xs text-[#6B4506] mt-0.5">{al.description}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          <div className="grid lg:grid-cols-12 gap-6">
+            {/* 5-Day Provider Forecast Chart */}
+            <DSCard className="lg:col-span-8">
+              <DSCardHeader>
+                <div>
+                  <h2 className="text-base font-bold text-[#172D32]">5-Day Temperature Forecast</h2>
+                  <p className="text-xs text-[#536B72]">Direct meteorological provider forecast</p>
+                </div>
+                <Badge tone="info">Provider Data</Badge>
+              </DSCardHeader>
+              <DSCardContent>
+                {chartData.length > 0 ? (
+                  <div className="h-64">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <AreaChart data={chartData}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="#DCE7E4" vertical={false} />
+                        <XAxis dataKey="day" tick={{ fontSize: 11, fill: '#496168' }} />
+                        <YAxis tick={{ fontSize: 11, fill: '#496168' }} />
+                        <Tooltip />
+                        <Area type="monotone" dataKey="max" name="Max Temp" stroke="#C26B2B" fill="#FDF0E5" strokeWidth={2} />
+                        <Area type="monotone" dataKey="min" name="Min Temp" stroke="#237A3B" fill="#E6F1F3" strokeWidth={2} />
+                      </AreaChart>
+                    </ResponsiveContainer>
+                  </div>
+                ) : (
+                  <p className="text-sm text-[#536B72] text-center py-10">No forecast series returned.</p>
+                )}
+
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 mt-4">
+                  {(data?.forecast || []).map((f) => (
+                    <div key={f.date} className="p-3 rounded-xl bg-[#F3F6F5] border border-[#CAD8D4] text-center text-xs">
+                      <p className="font-bold text-[#172D32]">
+                        {new Date(f.date).toLocaleDateString('default', { weekday: 'short', day: 'numeric' })}
+                      </p>
+                      <p className="text-[11px] text-[#536B72] capitalize truncate mt-0.5">{f.desc}</p>
+                      <p className="font-bold text-[#0E4D5C] mt-1 tabular-nums">
+                        {Math.round(f.tempMax)}° / {Math.round(f.tempMin)}°
+                      </p>
+                      <p className="text-[10px] text-[#1D74A8] mt-0.5 tabular-nums">Rain: {f.precipProbability}%</p>
+                    </div>
+                  ))}
+                </div>
+              </DSCardContent>
+            </DSCard>
+
+            {/* Platform-Generated Agricultural Insights (explicitly separated) */}
+            <DSCard className="lg:col-span-4">
+              <DSCardHeader>
+                <div>
+                  <h2 className="text-base font-bold text-[#172D32] flex items-center gap-1.5">
+                    <Sparkles className="w-4 h-4 text-[#237A3B]" /> Field Insights
+                  </h2>
+                  <p className="text-xs text-[#536B72]">Platform-generated guidelines</p>
+                </div>
+                <Badge tone="sage">Advisory</Badge>
+              </DSCardHeader>
+              <DSCardContent className="space-y-3">
+                <div className="p-3.5 rounded-xl bg-[#F3F6F5] border border-[#CAD8D4]">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-[#536B72]">Spray Window</span>
+                  <p className="text-sm font-bold text-[#172D32] mt-1">{data?.spray?.status}</p>
+                  <p className="text-xs text-[#496168] mt-1 leading-relaxed">{data?.spray?.recommendation}</p>
+                </div>
+                {(data?.insights || []).map((ins, idx) => (
+                  <div key={idx} className="p-3.5 rounded-xl bg-white border border-[#DCE7E4]">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-[#237A3B]">{ins.category}</span>
+                    <p className="text-xs text-[#496168] mt-1 leading-relaxed">{ins.message}</p>
+                  </div>
+                ))}
+                <p className="text-[11px] text-[#536B72] leading-relaxed">
+                  Guidelines above are derived by the platform from forecast thresholds and do not replace local agronomic judgment or official IMD warnings.
+                </p>
+              </DSCardContent>
+            </DSCard>
+          </div>
+        </>
+      )}
+    </div>
   );
 }

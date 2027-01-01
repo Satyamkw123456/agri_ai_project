@@ -1,149 +1,550 @@
-export default function Page() {
+'use client';
+
+import { useEffect, useState, useCallback } from 'react';
+import Link from 'next/link';
+import { useTranslation } from 'react-i18next';
+import {
+  Camera,
+  Bot,
+  MapPin,
+  ShoppingCart,
+  CalendarDays,
+  CheckCircle2,
+  ArrowRight,
+  Sprout,
+  Droplets,
+  Wind,
+  FlaskConical,
+  Clock,
+  Activity,
+} from 'lucide-react';
+import { useAppSelector } from '@/store/hooks';
+import { useFarmerContext } from '@/components/dashboard/FarmerContext';
+import { apiService } from '@/services/apiService';
+import { useWeatherBundle, type MarketPriceRecord } from '@/hooks/useLiveFeeds';
+import { formatLocaleDate } from '@/utils/i18n';
+import {
+  DSCard,
+  DSCardHeader,
+  DSCardContent,
+  DSButton,
+  Badge,
+  DataStatusBadge,
+  EmptyState,
+  LoadingSkeleton,
+  ActionCard,
+  StatusCard,
+  InfoCard,
+} from '@/components/ui/primitives';
+
+interface ScanSummary {
+  id: string;
+  cropType: string;
+  diseaseName: string;
+  severity: string;
+  status: string;
+  createdAt: string;
+}
+
+interface CalendarItem {
+  id: string;
+  title: string;
+  crop?: string | null;
+  activityType: string;
+  startAt: string;
+  status: string;
+  source?: string;
+}
+
+interface YieldSummary {
+  id: string;
+  crop: string;
+  estimatedLow: number;
+  estimatedHigh: number;
+  unit: string;
+  roiPercent?: number | null;
+  isHistorical?: boolean;
+  needsRecalculation?: boolean;
+  recalculationReason?: string | null;
+  createdAt: string;
+}
+
+interface AlertItem {
+  id: string;
+  title: string;
+  description: string;
+  severity: string;
+  sourceType: string;
+  sourceName?: string | null;
+}
+
+interface TimelineItem {
+  id: string;
+  module: string;
+  action: string;
+  summary: string;
+  createdAt: string;
+  farm?: { id: string; name: string } | null;
+}
+
+export default function DashboardHomePage() {
+  const { t, i18n } = useTranslation();
+  const { user } = useAppSelector((state) => state.auth);
+  const { farms, selectedFarm, selectedFarmId, farmsLoading } = useFarmerContext();
+  const { data: weather, loading: weatherLoading } = useWeatherBundle(
+    selectedFarm?.latitude,
+    selectedFarm?.longitude
+  );
+
+  const [scans, setScans] = useState<ScanSummary[]>([]);
+  const [events, setEvents] = useState<CalendarItem[]>([]);
+  const [yields, setYields] = useState<YieldSummary[]>([]);
+  const [timeline, setTimeline] = useState<TimelineItem[]>([]);
+  const [market, setMarket] = useState<{ prices: MarketPriceRecord[]; dataStatus: string; lastUpdated: string | null }>({
+    prices: [],
+    dataStatus: 'unavailable',
+    lastUpdated: null,
+  });
+  const [alerts, setAlerts] = useState<AlertItem[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  const loadData = useCallback(async () => {
+    setLoading(true);
+    const [scanRes, calRes, yieldRes, mktRes, alertRes, tlRes] = await Promise.allSettled([
+      apiService.getScanHistory({ limit: 4 }) as Promise<{ scans: ScanSummary[] }>,
+      apiService.getCalendarEvents({ status: 'pending', farmId: selectedFarmId || undefined }) as Promise<{ events: CalendarItem[] }>,
+      apiService.getYieldHistory() as Promise<{ estimates: YieldSummary[] }>,
+      apiService.getMarketPricesMeta({ state: user?.state || undefined, limit: 5 }) as Promise<{
+        prices: MarketPriceRecord[];
+        dataStatus: string;
+        lastUpdated: string | null;
+      }>,
+      apiService.getActiveAlerts(user?.state || undefined) as Promise<{ alerts: AlertItem[] }>,
+      apiService.getFarmTimeline(selectedFarmId || undefined, 8) as Promise<{ activities: TimelineItem[] }>,
+    ]);
+
+    if (scanRes.status === 'fulfilled') setScans(scanRes.value.scans || []);
+    if (calRes.status === 'fulfilled') setEvents((calRes.value.events || []).slice(0, 6));
+    if (yieldRes.status === 'fulfilled') setYields(yieldRes.value.estimates || []);
+    if (mktRes.status === 'fulfilled') {
+      setMarket({
+        prices: mktRes.value.prices || [],
+        dataStatus: mktRes.value.dataStatus || 'unavailable',
+        lastUpdated: mktRes.value.lastUpdated || null,
+      });
+    }
+    if (alertRes.status === 'fulfilled') setAlerts(alertRes.value.alerts || []);
+    if (tlRes.status === 'fulfilled') setTimeline(tlRes.value.activities || []);
+    setLoading(false);
+  }, [user?.state, selectedFarmId]);
+
+  useEffect(() => {
+    const id = setTimeout(() => void loadData(), 0);
+    return () => clearTimeout(id);
+  }, [loadData]);
+
+  const toggleEventDone = async (ev: CalendarItem) => {
+    await apiService.updateCalendarEvent(ev.id, { status: 'completed' }).catch(() => {});
+    loadData();
+  };
+
+  const lang = i18n.language || 'en';
+  const firstName = user?.name?.split(' ')[0] || 'Farmer';
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const todayTasks = events.filter((e) => new Date(e.startAt).toISOString().slice(0, 10) <= todayIso);
+  const upcomingTasks = events.filter((e) => new Date(e.startAt).toISOString().slice(0, 10) > todayIso);
+
+  const activeEstimate = yields.find((y) => !y.isHistorical && (!selectedFarmId || true)) || yields[0] || null;
+  const recalcFlagged = yields.find((y) => !y.isHistorical && y.needsRecalculation);
+
+  const tempVal = weather?.current?.temperature;
+  const displayTemp =
+    tempVal == null
+      ? '--'
+      : user?.tempUnit === 'F'
+        ? `${Math.round((tempVal * 9) / 5 + 32)}°F`
+        : `${Math.round(tempVal)}°C`;
+
+  const quickActions = [
+    { label: t('dashboard.quickActions.scanCrop', 'Scan Crop'), href: '/dashboard/disease-detect', icon: Camera },
+    { label: t('dashboard.quickActions.addTask', 'Add Task'), href: '/dashboard/calendar', icon: CalendarDays },
+    { label: t('dashboard.quickActions.askAi', 'Ask Kisan AI'), href: '/dashboard/crop-ai', icon: Bot },
+    { label: t('dashboard.quickActions.recordIrrigation', 'Record Irrigation'), href: '/dashboard/farms?tab=irrigation', icon: Droplets },
+    { label: t('dashboard.quickActions.recordFertilizer', 'Record Fertilizer'), href: '/dashboard/farms?tab=fertilizer', icon: FlaskConical },
+    { label: t('dashboard.quickActions.viewMap', 'View Farm Map'), href: '/dashboard/farms', icon: MapPin },
+  ];
+
+  const isBrandNewUser =
+    !loading && !farmsLoading && farms.length === 0 && scans.length === 0 && events.length === 0;
+
   return (
-    <main className="flex-1 p-margin-mobile md:p-margin-desktop bg-background overflow-x-hidden">
-<div className="max-w-[1440px] mx-auto space-y-xl">
-{/*  Hero Section  */}
-<div className="relative rounded-2xl overflow-hidden min-h-[280px] shadow-lg">
-<div className="absolute inset-0 bg-cover bg-center" data-alt="A stunning, high-resolution aerial view of a lush, expansive rice field. The perspective is top-down, showing the geometric precision of agricultural plots. The lighting is golden hour, casting long, soft shadows and highlighting the vibrant, earthy greens of the crops against rich soil. The aesthetic is premium, modern agricultural intelligence." style={{ backgroundImage: "url('https://lh3.googleusercontent.com/aida-public/AB6AXuAP7JpE4f0Imj2rJWa-dQXPmHG3p3TTZIeWoDIYJBPd0QRXTRHiw7pjE7w4zCJybIqL7F41ODgEIlNU2qXEPC0eXfrwoshjmGjQUr-Dl00SpSSPloyc8-aTLnFliXftsQVcQAhYPJI-gZz4e60qeKr2Dpru0zwgnJMCMgfWjcVVnYIOnAR3M1bn1QtqJHnC4aDe9Yf_OfBSeaxedPEaMTcP1GxZkPaaeyEXknLpeMEZP2X3r7QJNnwSzqKGGwAS-U03OP4xkjX8FoI')" }}></div>
-<div className="absolute inset-0 glass-hero"></div>
-<div className="relative h-full p-xl flex flex-col justify-end text-on-primary">
-<div className="flex justify-between items-end">
-<div>
-<h1 className="font-display-lg text-display-lg text-white mb-xs">Satyam Farms</h1>
-<p className="font-body-lg text-body-lg text-white/80 flex items-center">
-<span className="material-symbols-outlined mr-xs text-sm">location_on</span>
-                                    Karnal, Haryana • 12.5 Acres Active
-                                </p>
-</div>
-<div className="flex space-x-sm">
-<div className="bg-surface-container-lowest/20 backdrop-blur-md border border-white/20 rounded-xl p-md text-center">
-<span className="block font-label-sm text-label-sm text-white/70 uppercase tracking-wider mb-base">Current Crop</span>
-<span className="font-headline-md text-headline-md text-white">Basmati Rice</span>
-</div>
-<div className="bg-surface-container-lowest/20 backdrop-blur-md border border-white/20 rounded-xl p-md text-center">
-<span className="block font-label-sm text-label-sm text-white/70 uppercase tracking-wider mb-base">Growth Stage</span>
-<span className="font-headline-md text-headline-md text-secondary-fixed">Vegetative</span>
-</div>
-</div>
-</div>
-</div>
-</div>
-{/*  Row 1: Season Progress & Priority Tasks  */}
-<div className="grid grid-cols-1 lg:grid-cols-3 gap-gutter">
-{/*  Season Progress  */}
-<div className="bg-surface-container-lowest rounded-2xl p-lg shadow-[0px_4px_20px_rgba(27,67,50,0.08)]">
-<div className="flex justify-between items-center mb-lg border-b border-outline-variant/30 pb-sm">
-<h2 className="font-headline-md text-headline-md text-on-surface">Season Progress</h2>
-<button className="text-primary hover:text-primary-container"><span className="material-symbols-outlined">more_horiz</span></button>
-</div>
-<div className="flex items-center justify-center h-[200px] relative">
-{/*  Placeholder for Donut Chart  */}
-<svg className="w-40 h-40 transform -rotate-90" viewBox="0 0 100 100">
-<circle cx="50" cy="50" fill="none" r="40" stroke="#f0eee9" strokeLinecap="round" strokeWidth="12"></circle>
-<circle cx="50" cy="50" fill="none" r="40" stroke="#2c694e" strokeDasharray="251.2" strokeDashoffset="87.92" strokeLinecap="round" strokeWidth="12"></circle> {/*  65% complete  */}
-</svg>
-<div className="absolute flex flex-col items-center justify-center">
-<span className="font-headline-lg text-headline-lg text-on-surface">65%</span>
-<span className="font-label-sm text-label-sm text-on-surface-variant">Day 78 / 120</span>
-</div>
-</div>
-<div className="mt-md text-center">
-<p className="font-body-md text-body-md text-on-surface-variant">Next phase: <strong className="text-on-surface">Flowering</strong> in 12 days</p>
-</div>
-</div>
-{/*  Priority Tasks  */}
-<div className="lg:col-span-2 bg-surface-container-lowest rounded-2xl p-lg shadow-[0px_4px_20px_rgba(27,67,50,0.08)]">
-<div className="flex justify-between items-center mb-lg border-b border-outline-variant/30 pb-sm">
-<h2 className="font-headline-md text-headline-md text-on-surface">Today's Priority Tasks</h2>
-<span className="bg-primary/10 text-primary font-label-sm text-label-sm px-sm py-base rounded-full">3 Pending</span>
-</div>
-<div className="space-y-sm">
-<div className="flex items-start p-md rounded-xl hover:bg-surface-container-low transition-colors border border-transparent hover:border-outline-variant/30">
-<input className="mt-1 w-5 h-5 rounded border-outline-variant text-primary focus:ring-primary" type="checkbox"/>
-<div className="ml-md flex-1">
-<div className="flex justify-between items-start">
-<h3 className="font-label-md text-label-md text-on-surface">Apply Nitrogen Top Dressing</h3>
-<span className="bg-error/10 text-error font-label-sm text-label-sm px-xs py-base rounded">High Priority</span>
-</div>
-<p className="font-body-md text-body-md text-on-surface-variant mt-xs">Field A • Requires 50kg Urea per acre based on latest soil scan.</p>
-</div>
-</div>
-<div className="flex items-start p-md rounded-xl hover:bg-surface-container-low transition-colors border border-transparent hover:border-outline-variant/30">
-<input className="mt-1 w-5 h-5 rounded border-outline-variant text-primary focus:ring-primary" type="checkbox"/>
-<div className="ml-md flex-1">
-<div className="flex justify-between items-start">
-<h3 className="font-label-md text-label-md text-on-surface">Check Irrigation Moisture Levels</h3>
-<span className="bg-secondary/10 text-secondary font-label-sm text-label-sm px-xs py-base rounded">Medium</span>
-</div>
-<p className="font-body-md text-body-md text-on-surface-variant mt-xs">North Block • Weather forecast predicts dry spell next 48h.</p>
-</div>
-</div>
-<div className="flex items-start p-md rounded-xl hover:bg-surface-container-low transition-colors border border-transparent hover:border-outline-variant/30">
-<input className="mt-1 w-5 h-5 rounded border-outline-variant text-primary focus:ring-primary" type="checkbox"/>
-<div className="ml-md flex-1">
-<div className="flex justify-between items-start">
-<h3 className="font-label-md text-label-md text-on-surface">Scout for Stem Borer</h3>
-<span className="bg-surface-variant text-on-surface-variant font-label-sm text-label-sm px-xs py-base rounded">Routine</span>
-</div>
-<p className="font-body-md text-body-md text-on-surface-variant mt-xs">Field B • Weekly visual inspection required per IPM schedule.</p>
-</div>
-</div>
-</div>
-<button className="mt-md w-full py-sm text-center font-label-md text-label-md text-primary border border-primary/30 rounded-lg hover:bg-primary/5 transition-colors">View All Tasks</button>
-</div>
-</div>
-{/*  Row 2: Recent Field Scans  */}
-<div className="bg-surface-container-lowest rounded-2xl p-lg shadow-[0px_4px_20px_rgba(27,67,50,0.08)]">
-<div className="flex justify-between items-center mb-lg border-b border-outline-variant/30 pb-sm">
-<h2 className="font-headline-md text-headline-md text-on-surface">Recent Field Scans</h2>
-<a className="text-primary font-label-md text-label-md hover:underline flex items-center" href="#">Open Scanner <span className="material-symbols-outlined ml-xs text-sm">open_in_new</span></a>
-</div>
-<div className="flex overflow-x-auto pb-md space-x-md snap-x">
-{/*  Scan Card 1 (Alert)  */}
-<div className="min-w-[280px] border border-error/30 rounded-xl overflow-hidden snap-start bg-error/5">
-<div className="h-32 bg-surface-container relative">
-<div className="absolute inset-0 bg-cover bg-center opacity-80" data-alt="A close-up macro photograph of a rice plant leaf showing early signs of yellowing and small brown spots, indicative of a fungal disease. The image is taken outdoors in natural light. A subtle red, digital scanning overlay or reticle is superimposed on the diseased area, emphasizing the 'detection' aspect of an AI agricultural app." style={{ backgroundImage: "url('https://lh3.googleusercontent.com/aida-public/AB6AXuAYgAHtFQC1Pt6VqnwIyOQLIPHS853BXFFXSwC1RbPP-ENTBF3Mt7C0zwIJ8LpVHZimKqs2Anl5dHRdEKQplR8o_dk8O6HQL7VOoYZaY8iWnyq3qa3emBG2-mowoUTrZkNPJwvA5GYznEdrtX4QxkkOZ9N6fSi2EEMGabYNNa_xBBVJoM3TazynyRV4ocd2RhIGYSrAk_cncD6T6QGdR9265O_oe1vzfwwqHoZlhbVGJ4b09vQRwAeAD2pEJjnra8Qh3JUUmuHklmU')" }}></div>
-<div className="absolute top-sm right-sm bg-error text-white font-label-sm text-label-sm px-xs py-base rounded flex items-center">
-<span className="material-symbols-outlined text-[14px] mr-base">warning</span> Alert Detected
-                                </div>
-</div>
-<div className="p-md">
-<h3 className="font-label-md text-label-md text-on-surface mb-xs">Suspected Brown Spot</h3>
-<p className="font-body-md text-body-md text-on-surface-variant mb-md text-sm">Field A • Scanned 2h ago</p>
-<button className="w-full bg-[#D4742C] text-white font-label-md text-label-md py-xs rounded-lg hover:bg-[#b56325] transition-colors">View Treatment</button>
-</div>
-</div>
-{/*  Scan Card 2 (Healthy)  */}
-<div className="min-w-[280px] border border-outline-variant/30 rounded-xl overflow-hidden snap-start bg-surface">
-<div className="h-32 bg-surface-container relative">
-<div className="absolute inset-0 bg-cover bg-center" data-alt="A macro shot of vibrant, healthy green rice stalks swaying slightly in the breeze. The leaves are pristine, showing no signs of pest or disease. The lighting is bright and cheerful, conveying optimal crop health. A subtle green digital checkmark or scanning line might be visible, indicating a 'clean bill of health'." style={{ backgroundImage: "url('https://lh3.googleusercontent.com/aida-public/AB6AXuCaxWd_IQEeGR7JWEQvd0FrsHMvWrjLB93CHB6dNSsDNsCFjoXW3--1mFsuWsokhuC_XA_vv0t--JzhwQcMSrYBrMDmQnKAzXY-6SJ6Lozb6r4lW7yXMxu12ZpkJhAGnoQNaOwFCLJJht3yRhnUmtI2RRrQV8JeoWrCuY3dT9rfxYRcpIr3uvDTo37qbVK6AFhUIbzWyhUuTWjliTlMsD9hYQ4KvYW7LYbp__9a0oK0U2k7nWFo74o0fmXqFZeM8TOUl4jXVOITvZ0')" }}></div>
-<div className="absolute top-sm right-sm bg-secondary text-white font-label-sm text-label-sm px-xs py-base rounded flex items-center">
-<span className="material-symbols-outlined text-[14px] mr-base">check_circle</span> Healthy
-                                </div>
-</div>
-<div className="p-md">
-<h3 className="font-label-md text-label-md text-on-surface mb-xs">Routine Check: Sector 4</h3>
-<p className="font-body-md text-body-md text-on-surface-variant mb-md text-sm">Field B • Scanned Yesterday</p>
-<button className="w-full border border-outline-variant text-on-surface font-label-md text-label-md py-xs rounded-lg hover:bg-surface-container-low transition-colors">View Details</button>
-</div>
-</div>
-{/*  Scan Card 3 (Healthy)  */}
-<div className="min-w-[280px] border border-outline-variant/30 rounded-xl overflow-hidden snap-start bg-surface">
-<div className="h-32 bg-surface-container relative">
-<div className="absolute inset-0 bg-cover bg-center" data-alt="A drone's eye view looking down at a section of a crop field. The image is processed with an NDVI (Normalized Difference Vegetation Index) false-color filter, showing varying shades of green and slight yellow patches to indicate biomass density. It looks highly technical and professional, suited for a precision agriculture dashboard." style={{ backgroundImage: "url('https://lh3.googleusercontent.com/aida-public/AB6AXuBi5zh13C-dOkUnTHeP4IRE5wxA7ToDGOsfMaJz3v3zdHrJu6hcVPbkbJHPyLqPxrWBcJZlKFLBPkPaVf4voTwSJQ7zAwVGIoW-JTBDyb1N6akNyrxU19LIBiu--EgupH89yu1LfoWNYCYy4hZlZ0SisRZB45kw-J4VqShrgQ6TxMm39lHny0Bvd3AT8ZF52-NSJzZlHa5wkrAJXCkrJ-05OFZVVvFo-Rt_EAbmDat8oOT2TeTgvYwmWL1dYb6G1ICtiWBXxtjdM2o')" }}></div>
-<div className="absolute top-sm right-sm bg-secondary-container text-on-secondary-container font-label-sm text-label-sm px-xs py-base rounded flex items-center">
-<span className="material-symbols-outlined text-[14px] mr-base">analytics</span> Drone Map
-                                </div>
-</div>
-<div className="p-md">
-<h3 className="font-label-md text-label-md text-on-surface mb-xs">NDVI Biomass Scan</h3>
-<p className="font-body-md text-body-md text-on-surface-variant mb-md text-sm">Full Farm • Scanned 3 days ago</p>
-<button className="w-full border border-outline-variant text-on-surface font-label-md text-label-md py-xs rounded-lg hover:bg-surface-container-low transition-colors">Open Map Viewer</button>
-</div>
-</div>
-</div>
-</div>
-</div>
-</main>
+    <div className="max-w-7xl mx-auto px-4 md:px-6 lg:px-8 py-5 sm:py-6 space-y-6 satyam-screen-enter">
+      {/* Unverified email honest notice */}
+      {user?.email && user.emailVerified === false && (
+        <StatusCard
+          tone="amber"
+          title={t('onboarding.ready.emailStatusLabel', 'Email status')}
+          statusLabel={t('onboarding.ready.unverified', 'Pending verification')}
+          description={t('onboarding.verify.unverifiedNote', 'Your email address will stay marked unverified until a real code is verified.')}
+          action={
+            <Link href="/dashboard/settings">
+              <DSButton size="sm" variant="outline">{t('dashboard.nav.settings', 'Settings')}</DSButton>
+            </Link>
+          }
+        />
+      )}
+
+      {/* Top Daily Briefing Header */}
+      <section className="rounded-[16px] bg-[#0E4D5C] border border-[#0D3B46] text-white p-5 sm:p-7 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+        <div className="space-y-1.5">
+          <p className="text-[11px] font-bold uppercase tracking-widest text-[#7CE063]">
+            {t('dashboard.workspaceLabel', 'Farmer Workspace')} · {formatLocaleDate(new Date(), lang, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}
+          </p>
+          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
+            {t('dashboard.welcome', { name: firstName, defaultValue: `Namaste, ${firstName}` })}
+          </h1>
+          <p className="text-sm text-[#D6E9ED] flex items-center gap-1.5 flex-wrap">
+            <MapPin className="w-4 h-4 text-[#7CE063] shrink-0" />
+            {selectedFarm ? (
+              <span>
+                <strong>{selectedFarm.name}</strong>
+                {selectedFarm.cropType ? ` · ${selectedFarm.cropType}` : ''}
+                {selectedFarm.area ? ` · ${selectedFarm.area} ${selectedFarm.areaUnit || 'acres'}` : ''}
+              </span>
+            ) : (
+              <span>{[user?.district, user?.state].filter(Boolean).join(', ') || t('dashboard.empty.noFarms', 'No farm selected')}</span>
+            )}
+          </p>
+        </div>
+
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+          {/* Weather Pill Card */}
+          <Link
+            href="/dashboard/weather"
+            className="bg-white/10 hover:bg-white/15 border border-white/20 rounded-[12px] p-3.5 sm:min-w-[230px] transition-colors"
+          >
+            <div className="flex items-center justify-between gap-2 mb-1">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-[#CBE4EB]">
+                {t('dashboard.weatherSnapshot', 'Weather Snapshot')}
+              </span>
+              <DataStatusBadge status={weatherLoading ? 'cache' : weather?.source} />
+            </div>
+            {weatherLoading ? (
+              <div className="h-9 bg-white/10 rounded animate-pulse" />
+            ) : !weather || weather.source === 'unconfigured' || tempVal == null ? (
+              <p className="text-xs text-[#D6E9ED]">{t('common.unavailable', 'Unavailable')}</p>
+            ) : (
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <div className="text-2xl font-extrabold tabular-nums">{displayTemp}</div>
+                  <div className="text-[11px] text-[#D6E9ED] capitalize truncate max-w-[120px]">{weather.current.condition}</div>
+                </div>
+                <div className="text-[11px] text-[#D6E9ED] space-y-0.5">
+                  <div className="flex items-center gap-1"><Droplets className="w-3 h-3 text-[#7CE063]" /> {weather.current.humidity ?? '--'}%</div>
+                  <div className="flex items-center gap-1"><Wind className="w-3 h-3 text-[#7CE063]" /> {weather.current.windSpeed ?? '--'} km/h</div>
+                </div>
+              </div>
+            )}
+          </Link>
+
+          <Link href="/dashboard/disease-detect" className="shrink-0">
+            <DSButton variant="secondary" size="lg" className="w-full sm:w-auto">
+              <Camera className="w-4 h-4" /> {t('dashboard.quickActions.scanCrop', 'Scan Crop')}
+            </DSButton>
+          </Link>
+        </div>
+      </section>
+
+      {/* Quick Actions — responsive 2x3 / 3x2 / 6x1 with zero label truncation */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 2xl:grid-cols-6 gap-2.5">
+        {quickActions.map((qa) => {
+          const Icon = qa.icon;
+          return (
+            <Link
+              key={qa.href + qa.label}
+              href={qa.href}
+              className="flex items-center gap-2.5 px-3.5 min-h-[48px] rounded-[10px] bg-white border border-[#CAD8D4] hover:border-[#0E4D5C] hover:bg-[#F5FAFA] text-xs sm:text-[13px] font-semibold text-[#172D32] satyam-card-press"
+            >
+              <Icon className="w-4 h-4 text-[#0E4D5C] shrink-0" />
+              <span className="truncate">{qa.label}</span>
+            </Link>
+          );
+        })}
+      </div>
+
+      {/* Connected Yield Recalculation Warning */}
+      {recalcFlagged && (
+        <StatusCard
+          tone="amber"
+          title={`${t('dashboard.needsRecalc', 'Needs Recalculation')}: ${recalcFlagged.crop}`}
+          statusLabel="Review Input"
+          description={recalcFlagged.recalculationReason || 'Farm records changed since this estimate was saved.'}
+          action={
+            <Link href="/dashboard/yield">
+              <DSButton size="sm" variant="primary">Review Estimate</DSButton>
+            </Link>
+          }
+        />
+      )}
+
+      {/* Published Platform Alerts */}
+      {alerts.length > 0 && (
+        <div className="space-y-2">
+          {alerts.slice(0, 2).map((alert) => (
+            <StatusCard
+              key={alert.id}
+              tone={alert.sourceType === 'official_warning' ? 'danger' : 'amber'}
+              title={alert.title}
+              statusLabel={alert.sourceType === 'official_warning' ? 'Official Warning' : 'Advisory'}
+              description={alert.description}
+            />
+          ))}
+        </div>
+      )}
+
+      {/* Onboarding for brand-new farmers */}
+      {isBrandNewUser && (
+        <ActionCard
+          icon={<Sprout className="w-5 h-5" />}
+          title={t('dashboard.empty.noFarms', 'No farms registered yet')}
+          description={t('dashboard.empty.noFarmsDesc', 'Add your first field plot so weather, records, and advisories use your real farm details.')}
+          action={
+            <div className="flex flex-wrap gap-2">
+              <Link href="/dashboard/farms"><DSButton size="sm"><MapPin className="w-4 h-4" /> {t('farms.controls.saveFarm', 'Add Farm')}</DSButton></Link>
+              <Link href="/dashboard/calendar"><DSButton size="sm" variant="outline"><CalendarDays className="w-4 h-4" /> {t('dashboard.quickActions.addTask', 'Add Task')}</DSButton></Link>
+            </div>
+          }
+        />
+      )}
+
+      {/* Priority Grid: Today's Tasks + Selected Farm Summary + Weather */}
+      <div className="grid lg:grid-cols-12 gap-5">
+        <DSCard className="lg:col-span-7 flex flex-col">
+          <DSCardHeader>
+            <div>
+              <h2 className="text-base font-bold text-[#172D32]">
+                {todayTasks.length > 0 ? t('dashboard.todayTasks', "Today's Tasks") : t('dashboard.upcomingTasks', 'Upcoming Tasks')}
+              </h2>
+              <p className="text-xs text-[#496168]">
+                {todayTasks.length} due · {upcomingTasks.length} upcoming
+              </p>
+            </div>
+            <Link href="/dashboard/calendar" className="text-xs font-semibold text-[#0E4D5C] hover:underline inline-flex items-center gap-1">
+              {t('dashboard.nav.calendar', 'Calendar')} <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+          </DSCardHeader>
+          <DSCardContent className="flex-1">
+            {loading ? (
+              <div className="space-y-3"><LoadingSkeleton className="h-12" /><LoadingSkeleton className="h-12" /></div>
+            ) : events.length === 0 ? (
+              <EmptyState
+                icon={<CalendarDays className="w-5 h-5" />}
+                title={t('dashboard.empty.noTasks', 'No upcoming tasks scheduled')}
+                description={t('dashboard.empty.noTasksDesc', 'Create irrigation, sowing, fertilizer, or harvest reminders — or speak a task using voice.')}
+                action={<Link href="/dashboard/calendar"><DSButton size="sm">{t('dashboard.quickActions.addTask', 'Add Task')}</DSButton></Link>}
+              />
+            ) : (
+              <ul className="divide-y divide-[#EAF1EF]">
+                {events.map((ev) => {
+                  const overdue = new Date(ev.startAt).toISOString().slice(0, 10) < todayIso;
+                  return (
+                    <li key={ev.id} className="py-3 flex items-center justify-between gap-3">
+                      <div className="flex items-start gap-3 min-w-0">
+                        <button
+                          type="button"
+                          onClick={() => toggleEventDone(ev)}
+                          aria-label={`Mark "${ev.title}" complete`}
+                          className="mt-0.5 w-6 h-6 rounded-[6px] border-2 border-[#9CB3AD] hover:border-[#0E4D5C] hover:bg-[#EAF1EF] flex items-center justify-center shrink-0 cursor-pointer"
+                        >
+                          <CheckCircle2 className="w-3.5 h-3.5 text-transparent hover:text-[#0E4D5C]" />
+                        </button>
+                        <div className="min-w-0">
+                          <p className="text-sm font-semibold text-[#172D32] truncate">{ev.title}</p>
+                          <p className="text-xs text-[#496168]">
+                            {formatLocaleDate(ev.startAt, lang)} · <span className="capitalize">{ev.activityType.replace('_', ' ')}</span>
+                            {ev.crop ? ` · ${ev.crop}` : ''}
+                            {ev.source === 'voice' ? ' · Voice' : ''}
+                          </p>
+                        </div>
+                      </div>
+                      <Badge tone={overdue ? 'danger' : 'amber'}>{overdue ? 'Due' : 'Pending'}</Badge>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </DSCardContent>
+        </DSCard>
+
+        {/* Selected Farm Summary + Yield Status */}
+        <div className="lg:col-span-5 space-y-5">
+          <InfoCard
+            title={t('dashboard.selectedFarmSummary', 'Selected Farm Summary')}
+            badge={selectedFarm?.cropType ? <Badge tone="sage">{selectedFarm.cropType}</Badge> : undefined}
+            primary={selectedFarm ? selectedFarm.name || 'Unnamed Plot' : `${farms.length} farm(s)`}
+            details={
+              selectedFarm ? (
+                <div className="grid grid-cols-3 gap-2 pt-1 text-center">
+                  <div className="p-2.5 rounded-[8px] bg-[#F3F6F5] border border-[#CAD8D4]">
+                    <span className="block text-[10px] font-semibold uppercase text-[#496168]">Area</span>
+                    <span className="text-xs font-bold text-[#172D32] tabular-nums">
+                      {selectedFarm.area != null ? `${selectedFarm.area} ${selectedFarm.areaUnit || 'ac'}` : '—'}
+                    </span>
+                  </div>
+                  <div className="p-2.5 rounded-[8px] bg-[#F3F6F5] border border-[#CAD8D4]">
+                    <span className="block text-[10px] font-semibold uppercase text-[#496168]">Scans</span>
+                    <span className="text-xs font-bold text-[#172D32] tabular-nums">{selectedFarm._count?.scans ?? 0}</span>
+                  </div>
+                  <div className="p-2.5 rounded-[8px] bg-[#F3F6F5] border border-[#CAD8D4]">
+                    <span className="block text-[10px] font-semibold uppercase text-[#496168]">Tasks</span>
+                    <span className="text-xs font-bold text-[#172D32] tabular-nums">{selectedFarm._count?.calendarEvents ?? 0}</span>
+                  </div>
+                </div>
+              ) : (
+                <p>{t('dashboard.empty.noFarmsDesc', 'Add your first field plot to connect records.')}</p>
+              )
+            }
+          >
+            <Link href="/dashboard/farms" className="text-xs font-semibold text-[#0E4D5C] hover:underline inline-flex items-center gap-1">
+              {t('dashboard.quickActions.viewMap', 'View Farm Map')} <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+          </InfoCard>
+
+          <InfoCard
+            title={t('dashboard.yieldStatus', 'Yield Estimate Status')}
+            badge={
+              activeEstimate?.needsRecalculation ? (
+                <Badge tone="amber">{t('dashboard.needsRecalc', 'Needs Recalculation')}</Badge>
+              ) : activeEstimate ? (
+                <Badge tone="sage">Saved</Badge>
+              ) : undefined
+            }
+            primary={
+              activeEstimate
+                ? `${activeEstimate.estimatedLow}–${activeEstimate.estimatedHigh} ${activeEstimate.unit}`
+                : 'No estimate saved'
+            }
+            details={
+              activeEstimate
+                ? `${activeEstimate.crop}${activeEstimate.roiPercent != null ? ` · Est. ROI ${activeEstimate.roiPercent}%` : ''}`
+                : 'Calculate a planning range from your crop and farm area.'
+            }
+          >
+            <Link href="/dashboard/yield" className="text-xs font-semibold text-[#0E4D5C] hover:underline inline-flex items-center gap-1">
+              {t('dashboard.nav.yield', 'Yield Estimator')} <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+          </InfoCard>
+        </div>
+      </div>
+
+      {/* Bottom Row: Activity Timeline + Recent Scans + Market Snapshot */}
+      <div className="grid lg:grid-cols-3 gap-5">
+        <DSCard>
+          <DSCardHeader>
+            <h2 className="text-sm font-bold text-[#172D32] flex items-center gap-1.5">
+              <Activity className="w-4 h-4 text-[#0E4D5C]" /> {t('dashboard.activityTimeline', 'Farm Activity Timeline')}
+            </h2>
+            <Link href="/dashboard/farms?tab=timeline" className="text-xs font-semibold text-[#0E4D5C] hover:underline">
+              {t('common.viewAll', 'View All')}
+            </Link>
+          </DSCardHeader>
+          <DSCardContent>
+            {loading ? (
+              <LoadingSkeleton className="h-24" />
+            ) : timeline.length === 0 ? (
+              <EmptyState
+                icon={<Clock className="w-5 h-5" />}
+                title={t('dashboard.empty.noActivities', 'No recent farm records yet')}
+                description={t('dashboard.empty.noActivitiesDesc', 'Soil tests, fertilizer logs, irrigation logs, and crop updates appear here.')}
+              />
+            ) : (
+              <ul className="space-y-3">
+                {timeline.slice(0, 5).map((item) => (
+                  <li key={item.id} className="text-xs border-l-2 border-[#0E4D5C] pl-3 py-0.5">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="font-bold uppercase text-[10px] text-[#0E4D5C]">{item.module.replace('_', ' ')}</span>
+                      <span className="text-[#536B72]">· {formatLocaleDate(item.createdAt, lang)}</span>
+                    </div>
+                    <p className="text-[#172D32] mt-0.5 leading-snug">{item.summary}</p>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </DSCardContent>
+        </DSCard>
+
+        <DSCard>
+          <DSCardHeader>
+            <h2 className="text-sm font-bold text-[#172D32]">{t('dashboard.recentScans', 'Recent Crop Scans')}</h2>
+            <Link href="/dashboard/scan-history" className="text-xs font-semibold text-[#0E4D5C] hover:underline">
+              {t('common.viewAll', 'View All')}
+            </Link>
+          </DSCardHeader>
+          <DSCardContent>
+            {loading ? (
+              <LoadingSkeleton className="h-24" />
+            ) : scans.length === 0 ? (
+              <EmptyState
+                icon={<Camera className="w-5 h-5" />}
+                title={t('dashboard.empty.noScans', 'No crop scans yet')}
+                description={t('dashboard.empty.noScansDesc', 'Upload a clear leaf photo to save your first check.')}
+                action={<Link href="/dashboard/disease-detect"><DSButton size="sm">{t('dashboard.quickActions.scanCrop', 'Scan Crop')}</DSButton></Link>}
+              />
+            ) : (
+              <ul className="divide-y divide-[#EAF1EF]">
+                {scans.map((s) => (
+                  <li key={s.id} className="py-2.5 flex items-center justify-between gap-2 text-xs">
+                    <div className="min-w-0">
+                      <p className="font-semibold text-[#172D32] truncate">{s.diseaseName || 'Screening'}</p>
+                      <p className="text-[#496168]">{s.cropType} · {formatLocaleDate(s.createdAt, lang)}</p>
+                    </div>
+                    <Badge tone={s.status === 'failed' ? 'danger' : 'sage'}>{s.severity || s.status}</Badge>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </DSCardContent>
+        </DSCard>
+
+        <DSCard className="flex flex-col">
+          <DSCardHeader>
+            <h2 className="text-sm font-bold text-[#172D32]">{t('dashboard.marketSnapshot', 'Market Snapshot')}</h2>
+            <DataStatusBadge status={market.dataStatus} />
+          </DSCardHeader>
+          <DSCardContent className="flex-1 flex flex-col">
+            {loading ? (
+              <LoadingSkeleton className="h-24" />
+            ) : market.prices.length === 0 ? (
+              <EmptyState
+                icon={<ShoppingCart className="w-5 h-5" />}
+                title={t('common.unavailable', 'Unavailable')}
+                description="No mandi rates are currently available for your region."
+                action={<Link href="/dashboard/market"><DSButton size="sm" variant="outline">{t('dashboard.nav.market', 'Market Prices')}</DSButton></Link>}
+              />
+            ) : (
+              <ul className="divide-y divide-[#EAF1EF] flex-1">
+                {market.prices.slice(0, 5).map((m) => (
+                  <li key={m.id} className="py-2 flex items-center justify-between gap-2 text-xs">
+                    <div className="min-w-0">
+                      <p className="font-semibold text-[#172D32] truncate">{m.crop}</p>
+                      <p className="text-[#496168] truncate">{m.mandi}</p>
+                    </div>
+                    <div className="text-right shrink-0">
+                      <p className="font-bold text-[#0E4D5C] tabular-nums">₹{m.price.toLocaleString('en-IN')}</p>
+                      <p className={`text-[10px] font-semibold tabular-nums ${m.change > 0 ? 'text-[#237A3B]' : m.change < 0 ? 'text-[#B42318]' : 'text-[#496168]'}`}>
+                        {m.change > 0 ? `+${m.change}%` : `${m.change}%`}
+                      </p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <Link href="/dashboard/market" className="text-xs font-semibold text-[#0E4D5C] hover:underline mt-3 inline-flex items-center gap-1">
+              {t('dashboard.nav.market', 'Market Prices')} <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+          </DSCardContent>
+        </DSCard>
+      </div>
+    </div>
   );
 }

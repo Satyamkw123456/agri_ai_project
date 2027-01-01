@@ -1,65 +1,106 @@
-import Image from "next/image";
+'use client';
 
-import { apiService } from "@/services/apiService";
-import { TeamMember } from "@/types";
+import { useEffect, useState } from 'react';
+import Image from 'next/image';
+import { apiService } from '@/services/apiService';
 
-export const dynamic = 'force-dynamic';
+interface TeamRow {
+  name: string;
+  role?: string;
+  bio?: string;
+  photoUrl?: string;
+}
 
-export default async function About() {
-  let team: TeamMember[] = [];
-  try {
-    const backendTeam = await apiService.getTeam();
-    team = backendTeam.map((m: TeamMember) => ({
-      name: m.name,
-      title: m.role,
-      bio: m.bio,
-      img: m.photoUrl
-    }));
-  } catch (error) {
-    console.error("Failed to fetch team:", error);
-    // Fallback if backend is down
-    team = [
-      { name: "Dr. SATYAM WAGASKAR", title: "Chief Agronomist", bio: "Ph.D. in Soil Science with 20 years of field research in sustainable practices.", img: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=400&q=80" },
-      { name: "CHETAN GAWALI", title: "Head of AI & Data", bio: "Former Silicon Valley engineer applying deep tech to Kronell.", img: "/chetan.jpg" },
-      { name: "YASH MOHARE", title: "Operations Director", bio: "15 years building rural supply chains and farmer outreach networks.", img: "/yash-mohare.jpg" },
-    ];
-  }
+const DEFAULT_TEAM: TeamRow[] = [
+  {
+    name: 'Satyam Wagaskar',
+    role: 'Founder & Head of AI',
+    bio: 'Building practical AI and data systems focused on Indian smallholder agriculture.',
+    photoUrl: '/satyam-new.jpg',
+  },
+  {
+    name: 'Chetan Gawali',
+    role: 'Agronomy & Product Engineering',
+    bio: 'Focused on sustainable farming workflows and reliable field-ready software.',
+    photoUrl: '/chetan.jpg',
+  },
+];
+
+// Per-image focal positioning so every face is naturally centered with no awkward cropping
+function getPhotoFocalPosition(member: TeamRow): string {
+  const name = (member.name || '').toLowerCase();
+  const url = (member.photoUrl || '').toLowerCase();
+  if (name.includes('satyam') || url.includes('satyam-new')) return '50% 36%';
+  if (name.includes('chetan') || url.includes('chetan')) return '64% 22%';
+  return '50% 25%';
+}
+
+export default function AboutPage() {
+  const [team, setTeam] = useState<TeamRow[]>(DEFAULT_TEAM);
+
+  useEffect(() => {
+    let active = true;
+    apiService
+      .getTeam()
+      .then((res) => {
+        if (active && Array.isArray(res) && res.length > 0) {
+          setTeam(res as TeamRow[]);
+        }
+      })
+      .catch(() => {
+        // Keep verified baseline team entries
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   return (
-    <div className="w-full">
-      {/* 2. Mission Statement */}
-      <section className="bg-warm section-padding border-b border-border text-center">
-        <div className="container-custom max-w-3xl animate-fade-up">
-          <h2 className="heading-h2 text-charcoal mb-6">Our Journey</h2>
-          <p className="text-body text-grey text-lg mb-6 text-left">
-            Satyam Agrotech began with a simple observation: while agricultural technology was advancing rapidly globally, the smallholder farmers who produce 80% of India&apos;s food were being left behind.
+    <div className="bg-[#F3F6F5]">
+      <section className="container-custom section-padding max-w-4xl">
+        <span className="text-xs font-bold uppercase tracking-widest text-[#237A3B]">Our Mission</span>
+        <h1 className="heading-h1 mt-3 mb-6">Practical technology for everyday Indian farming</h1>
+        <div className="space-y-4 text-body text-lg">
+          <p>
+            Satyam Agrotech builds clear, trustworthy software for smallholder farmers and agricultural advisors. Instead of flashy claims or opaque predictions, we focus on real farm records, transparent limitations, multilingual usability, and dependable workflows.
           </p>
-          <p className="text-body text-grey text-lg text-left">
-            By building an accessible, localized, and highly accurate AI platform, we are tearing down the information barriers that hold farmers back. We envision a world where every agricultural decision is backed by solid data, preserving the earth&apos;s resources while massively boosting farmer income and food security.
+          <p>
+            By uniting crop leaf screening, location-based weather forecasts, voice-friendly farming calendars, manual soil, fertilizer, and irrigation logs, mandi price freshness tracking, and government scheme references, we help farmers keep their decisions organized across every season.
           </p>
         </div>
       </section>
 
-      {/* 3. Team Grid */}
-      <section className="bg-white section-padding">
-        <div className="container-custom">
-          <h3 className="heading-h3 text-charcoal text-center mb-12 animate-fade-up">Meet the Team</h3>
-
-          <div className="grid md:grid-cols-4 gap-8">
-            {team.map((member: TeamMember, i: number) => (
-              <div key={i} className="text-center animate-fade-up" style={{ animationDelay: `${(i + 1) * 0.1}s` }}>
-                <div className="relative h-64 w-full bg-gray-100">
-                  <Image src={member.img || member.image || ''} alt={member.name} fill className="object-cover grayscale hover:grayscale-0 transition-all duration-500" />
+      <section className="bg-white border-y border-[#CAD8D4] section-padding">
+        <div className="container-custom max-w-4xl">
+          <h2 className="heading-h2 text-center mb-10">Core Team</h2>
+          <div className="grid sm:grid-cols-2 gap-8 items-stretch">
+            {team.map((member) => {
+              const focal = getPhotoFocalPosition(member);
+              return (
+                <div
+                  key={member.name}
+                  className="bg-[#F3F6F5] border border-[#CAD8D4] rounded-[16px] overflow-hidden flex flex-col"
+                >
+                  <div className="relative aspect-[4/5] w-full bg-[#DFE9E8] overflow-hidden">
+                    <Image
+                      src={member.photoUrl || '/satyam-new.jpg'}
+                      alt={member.name}
+                      fill
+                      sizes="(max-width: 640px) 100vw, 420px"
+                      className="object-cover"
+                      style={{ objectPosition: focal }}
+                    />
+                  </div>
+                  <div className="p-6 flex-1 flex flex-col">
+                    <h3 className="text-xl font-bold text-[#172D32]">{member.name}</h3>
+                    <p className="text-xs font-bold uppercase tracking-wider text-[#237A3B] mt-1 mb-3">
+                      {member.role}
+                    </p>
+                    <p className="text-sm text-[#496168] leading-relaxed">{member.bio}</p>
+                  </div>
                 </div>
-                <div className="p-8">
-                  <h4 className="heading-h4 text-charcoal mb-1">{member.name}</h4>
-                  <p className="text-label text-primary mb-4">{member.title}</p>
-                  <p className="text-body text-sm text-grey">
-                    {member.bio}
-                  </p>
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       </section>

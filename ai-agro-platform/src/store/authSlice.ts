@@ -1,14 +1,32 @@
-import { createSlice, createAsyncThunk, PayloadAction } from '@reduxjs/toolkit';
+import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
+import {
+  API_BASE_URL,
+  clearClientSession,
+  classifyUserError,
+  fetchWithTimeout,
+  persistSessionTokens,
+} from '@/lib/api';
+import { offlineService } from '@/services/offlineService';
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api';
+export interface NotificationPrefs {
+  weatherAlerts: boolean;
+  calendarReminders: boolean;
+  pestAlerts: boolean;
+  marketAlerts: boolean;
+}
 
-// ============================================
-// TYPES
-// ============================================
+export interface ConsentPrefs {
+  analytics: boolean;
+  dataRetention: boolean;
+  marketing: boolean;
+}
 
-interface User {
+export interface User {
   id: string;
-  phone: string;
+  phone: string | null;
+  email?: string | null;
+  emailVerified?: boolean;
+  emailVerifiedAt?: string | null;
   name: string | null;
   village: string | null;
   taluka: string | null;
@@ -16,8 +34,25 @@ interface User {
   state: string | null;
   language: string;
   role: string;
+  status?: string;
+  permissions?: string[];
   farmSize: number | null;
   mainCrops: string | null;
+  areaUnit?: 'acres' | 'hectares' | 'guntha';
+  tempUnit?: 'C' | 'F';
+  defaultFarmId?: string | null;
+  onboardingStep?: number;
+  onboardingCompleted?: boolean;
+  notificationPrefs?: NotificationPrefs;
+  consentPrefs?: ConsentPrefs;
+  hasPassword?: boolean;
+  _count?: {
+    scans: number;
+    chats: number;
+    farms: number;
+    advisories: number;
+    calendarEvents?: number;
+  };
 }
 
 interface AuthState {
@@ -31,10 +66,6 @@ interface AuthState {
   error: string | null;
 }
 
-// ============================================
-// HELPERS
-// ============================================
-
 function getStoredTokens() {
   if (typeof window === 'undefined') return { accessToken: null, refreshToken: null };
   return {
@@ -43,54 +74,182 @@ function getStoredTokens() {
   };
 }
 
-function storeTokens(accessToken: string, refreshToken: string) {
-  localStorage.setItem('accessToken', accessToken);
-  localStorage.setItem('refreshToken', refreshToken);
+function storeTokens(accessToken: string, refreshToken?: string) {
+  persistSessionTokens(accessToken, refreshToken);
 }
 
-function clearTokens() {
-  localStorage.removeItem('accessToken');
-  localStorage.removeItem('refreshToken');
+interface AuthResponse {
+  success?: boolean;
+  accessToken: string;
+  refreshToken: string;
+  user: User;
+  isProfileComplete: boolean;
 }
 
-// ============================================
-// ASYNC THUNKS
-// ============================================
+interface SendOtpResponse {
+  success?: boolean;
+  message?: string;
+  devOtp?: string;
+}
 
-export const sendOtp = createAsyncThunk(
+async function parseJsonSafe(res: Response): Promise<Record<string, unknown>> {
+  try {
+    return (await res.json()) as Record<string, unknown>;
+  } catch {
+    return {};
+  }
+}
+
+export const sendOtp = createAsyncThunk<SendOtpResponse, string>(
   'auth/sendOtp',
   async (phone: string, { rejectWithValue }) => {
     try {
-      const res = await fetch(`${API_BASE}/auth/send-otp`, {
+      const res = await fetchWithTimeout(`${API_BASE_URL}/auth/send-otp`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
         body: JSON.stringify({ phone }),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed to send OTP');
-      return data;
-    } catch (err: any) {
-      return rejectWithValue(err.message);
+      const data = await parseJsonSafe(res);
+      if (!res.ok) {
+        const msg = classifyUserError(null, {
+          status: res.status,
+          context: 'otp',
+          serverMessage: typeof data.error === 'string' ? data.error : undefined,
+          serverCode: typeof data.code === 'string' ? data.code : undefined,
+        }).message;
+        return rejectWithValue(msg);
+      }
+      return data as unknown as SendOtpResponse;
+    } catch (err) {
+      return rejectWithValue(classifyUserError(err, { context: 'otp' }).message);
     }
   }
 );
 
-export const verifyOtp = createAsyncThunk(
+export const verifyOtp = createAsyncThunk<AuthResponse, { phone: string; otp: string }>(
   'auth/verifyOtp',
   async ({ phone, otp }: { phone: string; otp: string }, { rejectWithValue }) => {
     try {
-      const res = await fetch(`${API_BASE}/auth/verify-otp`, {
+      const res = await fetchWithTimeout(`${API_BASE_URL}/auth/verify-otp`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
         body: JSON.stringify({ phone, otp }),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'OTP verification failed');
+      const data = await parseJsonSafe(res);
+      if (!res.ok) {
+        const msg = classifyUserError(null, {
+          status: res.status,
+          context: 'otp',
+          serverMessage: typeof data.error === 'string' ? data.error : undefined,
+          serverCode: typeof data.code === 'string' ? data.code : undefined,
+        }).message;
+        return rejectWithValue(msg);
+      }
+      storeTokens(String(data.accessToken), typeof data.refreshToken === 'string' ? data.refreshToken : undefined);
+      return data as unknown as AuthResponse;
+    } catch (err) {
+      return rejectWithValue(classifyUserError(err, { context: 'otp' }).message);
+    }
+  }
+);
 
-      storeTokens(data.accessToken, data.refreshToken);
-      return data;
-    } catch (err: any) {
-      return rejectWithValue(err.message);
+export const registerWithPassword = createAsyncThunk<
+  AuthResponse,
+  {
+    name: string;
+    phone?: string | null;
+    email: string;
+    password: string;
+    state?: string;
+    district?: string;
+    farmSize?: number | null;
+    language?: string;
+  }
+>(
+  'auth/registerWithPassword',
+  async (
+    payload: {
+      name: string;
+      phone?: string | null;
+      email: string;
+      password: string;
+      state?: string;
+      district?: string;
+      farmSize?: number | null;
+      language?: string;
+    },
+    { rejectWithValue }
+  ) => {
+    try {
+      const res = await fetchWithTimeout(`${API_BASE_URL}/auth/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify(payload),
+      });
+      const data = await parseJsonSafe(res);
+      if (!res.ok) {
+        const msg = classifyUserError(null, {
+          status: res.status,
+          context: 'register',
+          serverMessage: typeof data.error === 'string' ? data.error : undefined,
+          serverCode: typeof data.code === 'string' ? data.code : undefined,
+        }).message;
+        return rejectWithValue(msg);
+      }
+      if (data.accessToken) {
+        storeTokens(String(data.accessToken), typeof data.refreshToken === 'string' ? data.refreshToken : undefined);
+      }
+      return data as unknown as AuthResponse;
+    } catch (err) {
+      return rejectWithValue(classifyUserError(err, { context: 'register' }).message);
+    }
+  }
+);
+
+export const loginWithPassword = createAsyncThunk<
+  AuthResponse & {
+    requiresEmailOtp?: boolean;
+    loginChallengeToken?: string;
+    maskedEmail?: string;
+    cooldownSeconds?: number;
+    devOtp?: string;
+  },
+  { identifier: string; password: string }
+>(
+  'auth/loginWithPassword',
+  async ({ identifier, password }: { identifier: string; password: string }, { rejectWithValue }) => {
+    try {
+      const res = await fetchWithTimeout(`${API_BASE_URL}/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ identifier: identifier.trim(), password }),
+      });
+      const data = await parseJsonSafe(res);
+      if (!res.ok) {
+        const msg = classifyUserError(null, {
+          status: res.status,
+          context: 'login',
+          serverMessage: typeof data.error === 'string' ? data.error : undefined,
+          serverCode: typeof data.code === 'string' ? data.code : undefined,
+        }).message;
+        return rejectWithValue(msg);
+      }
+      if (!data.requiresEmailOtp && data.accessToken) {
+        storeTokens(String(data.accessToken), typeof data.refreshToken === 'string' ? data.refreshToken : undefined);
+      }
+      return data as unknown as AuthResponse & {
+        requiresEmailOtp?: boolean;
+        loginChallengeToken?: string;
+        maskedEmail?: string;
+        cooldownSeconds?: number;
+        devOtp?: string;
+      };
+    } catch (err) {
+      return rejectWithValue(classifyUserError(err, { context: 'login' }).message);
     }
   }
 );
@@ -103,36 +262,45 @@ export const fetchProfile = createAsyncThunk(
       const token = state.auth.accessToken || getStoredTokens().accessToken;
       if (!token) throw new Error('No token');
 
-      const res = await fetch(`${API_BASE}/auth/me`, {
+      let res = await fetchWithTimeout(`${API_BASE_URL}/auth/me`, {
         headers: { Authorization: `Bearer ${token}` },
+        credentials: 'include',
       });
 
       if (res.status === 401) {
-        // Try refresh
         const refreshToken = state.auth.refreshToken || getStoredTokens().refreshToken;
         if (refreshToken) {
-          const refreshRes = await fetch(`${API_BASE}/auth/refresh`, {
+          const refreshRes = await fetchWithTimeout(`${API_BASE_URL}/auth/refresh`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
+            credentials: 'include',
             body: JSON.stringify({ refreshToken }),
           });
           if (refreshRes.ok) {
-            const refreshData = await refreshRes.json();
-            localStorage.setItem('accessToken', refreshData.accessToken);
-            // Retry with new token
-            const retryRes = await fetch(`${API_BASE}/auth/me`, {
-              headers: { Authorization: `Bearer ${refreshData.accessToken}` },
-            });
-            if (retryRes.ok) return await retryRes.json();
+            const refreshData = await parseJsonSafe(refreshRes);
+            const nextAt = String(refreshData.accessToken || '');
+            const nextRt = typeof refreshData.refreshToken === 'string' ? refreshData.refreshToken : refreshToken;
+            if (nextAt) {
+              storeTokens(nextAt, nextRt);
+              res = await fetchWithTimeout(`${API_BASE_URL}/auth/me`, {
+                headers: { Authorization: `Bearer ${nextAt}` },
+                credentials: 'include',
+              });
+            }
           }
         }
-        throw new Error('Session expired');
       }
 
-      if (!res.ok) throw new Error('Failed to fetch profile');
+      if (!res.ok) {
+        if (res.status === 401 || res.status === 403) {
+          return rejectWithValue('SESSION_INVALID');
+        }
+        return rejectWithValue('SERVER_TEMP_ERROR');
+      }
       return await res.json();
-    } catch (err: any) {
-      return rejectWithValue(err.message);
+    } catch {
+      // Do NOT wipe local session on transient network outage / cold start
+      return rejectWithValue('NETWORK_UNAVAILABLE');
     }
   }
 );
@@ -144,50 +312,58 @@ export const updateProfile = createAsyncThunk(
       const state = getState() as { auth: AuthState };
       const token = state.auth.accessToken || getStoredTokens().accessToken;
 
-      const res = await fetch(`${API_BASE}/auth/profile`, {
+      const res = await fetchWithTimeout(`${API_BASE_URL}/auth/profile`, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
+        credentials: 'include',
         body: JSON.stringify(profileData),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Update failed');
-      return data.user;
-    } catch (err: any) {
-      return rejectWithValue(err.message);
-    }
-  }
-);
-
-export const logoutUser = createAsyncThunk(
-  'auth/logout',
-  async (_, { getState }) => {
-    try {
-      const state = getState() as { auth: AuthState };
-      const token = state.auth.accessToken;
-      const refreshToken = state.auth.refreshToken;
-      if (token) {
-        await fetch(`${API_BASE}/auth/logout`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({ refreshToken }),
-        });
+      const data = await parseJsonSafe(res);
+      if (!res.ok) {
+        return rejectWithValue(
+          classifyUserError(null, {
+            status: res.status,
+            serverMessage: typeof data.error === 'string' ? data.error : undefined,
+          }).message
+        );
       }
-    } catch {
-      // Ignore logout errors
+      if (typeof data.accessToken === 'string') {
+        storeTokens(data.accessToken);
+      }
+      return data.user as User;
+    } catch (err) {
+      return rejectWithValue(classifyUserError(err, { context: 'general' }).message);
     }
-    clearTokens();
   }
 );
 
-// ============================================
-// SLICE
-// ============================================
+export const logoutUser = createAsyncThunk('auth/logout', async (_, { getState }) => {
+  try {
+    const state = getState() as { auth: AuthState };
+    const token = state.auth.accessToken || getStoredTokens().accessToken;
+    const refreshToken = state.auth.refreshToken || getStoredTokens().refreshToken;
+    await fetchWithTimeout(
+      `${API_BASE_URL}/auth/logout`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        credentials: 'include',
+        body: JSON.stringify({ refreshToken }),
+      },
+      8000
+    );
+  } catch {
+    // Ignore network failures during sign-out
+  }
+  await offlineService.clearAllForLogout().catch(() => {});
+  clearClientSession();
+});
 
 const { accessToken, refreshToken } = getStoredTokens();
 
@@ -195,7 +371,7 @@ const initialState: AuthState = {
   user: null,
   accessToken,
   refreshToken,
-  isAuthenticated: !!accessToken,
+  isAuthenticated: Boolean(accessToken),
   isLoading: false,
   otpSent: false,
   isProfileComplete: false,
@@ -212,9 +388,43 @@ const authSlice = createSlice({
     resetOtp: (state) => {
       state.otpSent = false;
     },
+    hydrateTokens: (state, action: { payload: { accessToken: string; refreshToken?: string | null } }) => {
+      state.accessToken = action.payload.accessToken;
+      state.refreshToken = action.payload.refreshToken ?? state.refreshToken;
+      state.isAuthenticated = Boolean(action.payload.accessToken);
+    },
+    setSession: (
+      state,
+      action: { payload: { accessToken: string; refreshToken?: string | null; user: User; isProfileComplete?: boolean } }
+    ) => {
+      storeTokens(action.payload.accessToken, action.payload.refreshToken || undefined);
+      state.accessToken = action.payload.accessToken;
+      state.refreshToken = action.payload.refreshToken ?? state.refreshToken;
+      state.user = action.payload.user;
+      state.isAuthenticated = true;
+      state.isProfileComplete = Boolean(action.payload.isProfileComplete);
+      state.isLoading = false;
+      state.error = null;
+    },
+    setUserState: (state, action: { payload: User }) => {
+      state.user = action.payload;
+    },
   },
   extraReducers: (builder) => {
-    // Send OTP
+    const onAuthFulfilled = (
+      state: AuthState,
+      action: { payload: AuthResponse }
+    ) => {
+      state.isLoading = false;
+      state.isAuthenticated = true;
+      state.user = action.payload.user;
+      state.accessToken = action.payload.accessToken;
+      state.refreshToken = action.payload.refreshToken || null;
+      state.isProfileComplete = Boolean(action.payload.isProfileComplete);
+      state.otpSent = false;
+      state.error = null;
+    };
+
     builder
       .addCase(sendOtp.pending, (state) => {
         state.isLoading = true;
@@ -227,53 +437,81 @@ const authSlice = createSlice({
       .addCase(sendOtp.rejected, (state, action) => {
         state.isLoading = false;
         state.error = action.payload as string;
-      });
+      })
 
-    // Verify OTP
-    builder
       .addCase(verifyOtp.pending, (state) => {
         state.isLoading = true;
         state.error = null;
       })
-      .addCase(verifyOtp.fulfilled, (state, action) => {
-        state.isLoading = false;
-        state.isAuthenticated = true;
-        state.user = action.payload.user;
-        state.accessToken = action.payload.accessToken;
-        state.refreshToken = action.payload.refreshToken;
-        state.isProfileComplete = action.payload.isProfileComplete;
-        state.otpSent = false;
-      })
+      .addCase(verifyOtp.fulfilled, onAuthFulfilled)
       .addCase(verifyOtp.rejected, (state, action) => {
         state.isLoading = false;
         state.error = action.payload as string;
-      });
-
-    // Fetch Profile
-    builder
-      .addCase(fetchProfile.fulfilled, (state, action) => {
-        state.user = action.payload;
-        state.isAuthenticated = true;
-        state.isProfileComplete = !!(action.payload.name && action.payload.state);
       })
-      .addCase(fetchProfile.rejected, (state) => {
-        state.user = null;
-        state.isAuthenticated = false;
-        state.accessToken = null;
-        state.refreshToken = null;
-        clearTokens();
-        // Redirect will be handled by dashboard/layout.tsx auth guard
-      });
 
-    // Update Profile
-    builder
+      .addCase(registerWithPassword.pending, (state) => {
+        state.isLoading = true;
+        state.error = null;
+      })
+      .addCase(registerWithPassword.fulfilled, (state, action) => {
+        state.isLoading = false;
+        state.error = null;
+        if (action.payload.accessToken) {
+          state.isAuthenticated = true;
+          state.accessToken = action.payload.accessToken;
+          state.refreshToken = action.payload.refreshToken || null;
+        }
+        if (action.payload.user) state.user = action.payload.user;
+        state.isProfileComplete = Boolean(action.payload.isProfileComplete);
+      })
+      .addCase(registerWithPassword.rejected, (state, action) => {
+        state.isLoading = false;
+        state.error = action.payload as string;
+      })
+
+      .addCase(loginWithPassword.pending, (state) => {
+        state.isLoading = true;
+        state.error = null;
+      })
+      .addCase(loginWithPassword.fulfilled, (state, action) => {
+        state.isLoading = false;
+        state.error = null;
+        if (!action.payload.requiresEmailOtp && action.payload.accessToken) {
+          state.isAuthenticated = true;
+          state.user = action.payload.user;
+          state.accessToken = action.payload.accessToken;
+          state.refreshToken = action.payload.refreshToken || null;
+          state.isProfileComplete = Boolean(action.payload.isProfileComplete);
+          state.otpSent = false;
+        }
+      })
+      .addCase(loginWithPassword.rejected, (state, action) => {
+        state.isLoading = false;
+        state.error = action.payload as string;
+      })
+
+      .addCase(fetchProfile.fulfilled, (state, action) => {
+        state.user = action.payload as User;
+        state.isAuthenticated = true;
+        state.isProfileComplete = Boolean((action.payload as User).name && (action.payload as User).state);
+      })
+      .addCase(fetchProfile.rejected, (state, action) => {
+        // Only clear session when the backend explicitly rejected the token (401/403).
+        // Preserve offline sessions during temporary outages or cold starts.
+        if (action.payload === 'SESSION_INVALID') {
+          state.user = null;
+          state.isAuthenticated = false;
+          state.accessToken = null;
+          state.refreshToken = null;
+          clearClientSession();
+        }
+      })
+
       .addCase(updateProfile.fulfilled, (state, action) => {
         state.user = action.payload;
-        state.isProfileComplete = !!(action.payload.name && action.payload.state);
-      });
+        state.isProfileComplete = Boolean(action.payload.name && action.payload.state);
+      })
 
-    // Logout
-    builder
       .addCase(logoutUser.fulfilled, (state) => {
         state.user = null;
         state.isAuthenticated = false;
@@ -285,5 +523,5 @@ const authSlice = createSlice({
   },
 });
 
-export const { clearError, resetOtp } = authSlice.actions;
+export const { clearError, resetOtp, hydrateTokens, setSession, setUserState } = authSlice.actions;
 export default authSlice.reducer;

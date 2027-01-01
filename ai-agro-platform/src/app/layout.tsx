@@ -1,32 +1,37 @@
-import type { Metadata } from "next";
-import { Plus_Jakarta_Sans } from "next/font/google";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { Providers } from "./providers";
-import { Navbar } from "@/components/layout/Navbar";
-import { Footer } from "@/components/layout/Footer";
+import { SiteChrome } from "@/components/layout/SiteChrome";
 import { ThemeProvider } from "@/context/ThemeContext";
 import { OfflineIndicator } from "@/components/ui/OfflineIndicator";
 import { PWAInit } from "@/components/PWAInit";
+import { ToastProvider } from "@/components/ui/primitives";
 
-const plusJakartaSans = Plus_Jakarta_Sans({ 
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-  variable: "--font-sans",
-});
-
-export const viewport = {
-  themeColor: '#16a34a',
-  width: 'device-width',
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#F3F6F5" },
+    { media: "(prefers-color-scheme: dark)", color: "#081E26" },
+  ],
+  width: "device-width",
   initialScale: 1,
-  maximumScale: 1,
 };
 
 export const metadata: Metadata = {
-  title: 'Satyam Agro Tech - Smart Farming for India',
-  description: 'AI-powered agriculture platform for crop disease detection, market prices, and weather alerts.',
-  manifest: '/manifest.json',
+  title: {
+    default: "Satyam Agrotech — Smarter Farming Intelligence for India",
+    template: "%s | Satyam Agrotech",
+  },
+  description:
+    "AI-powered intelligent agricultural technology platform protecting Earth's natural environment — crop screening, weather intelligence, farm mapping, smart calendars, mandi prices, and secure operations.",
+  manifest: "/manifest.webmanifest",
   icons: {
-    icon: '/favicon.ico',
+    icon: [
+      { url: "/favicon.svg", type: "image/svg+xml" },
+      { url: "/icons/favicon-32.png", sizes: "32x32", type: "image/png" },
+    ],
+    apple: [
+      { url: "/icons/app-icon-192.png", sizes: "192x192", type: "image/png" },
+    ],
   },
 };
 
@@ -38,20 +43,27 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
-        <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        {/* eslint-disable-next-line @next/next/no-page-custom-font */}
+        <link
+          href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+          rel="stylesheet"
+        />
       </head>
-      <body className={`${plusJakartaSans.variable} font-sans bg-background text-on-background selection:bg-secondary-container`} suppressHydrationWarning>
+      <body className="font-sans bg-ivory text-ink antialiased" suppressHydrationWarning>
+        <a href="#main-content" className="skip-link">
+          Skip to main content
+        </a>
         <ThemeProvider>
           <Providers>
-            <PWAInit />
-            <div className="relative z-1 flex flex-col min-h-screen">
-              <OfflineIndicator />
-              <Navbar />
-              <main className="flex-1">
-                {children}
-              </main>
-              <Footer />
-            </div>
+            <ToastProvider>
+              <PWAInit />
+              <div className="relative flex flex-col min-h-screen">
+                <OfflineIndicator />
+                <SiteChrome>{children}</SiteChrome>
+              </div>
+            </ToastProvider>
           </Providers>
         </ThemeProvider>
       </body>
