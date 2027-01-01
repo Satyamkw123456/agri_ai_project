@@ -64,7 +64,7 @@ export default function AdminAuditLogsPage() {
           <>
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="bg-[#EDF3F2] uppercase text-[#3B5259]">
+                <thead className="bg-[#EAF1EF] uppercase text-[#496168]">
                   <tr>
                     <th className="px-4 py-3">Timestamp</th>
                     <th className="px-4 py-3">Actor</th>
@@ -74,7 +74,7 @@ export default function AdminAuditLogsPage() {
                     <th className="px-4 py-3">Reason / Correlation</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#E3ECEB]">
+                <tbody className="divide-y divide-[#DCE7E4]">
                   {logs.length === 0 ? (
                     <tr><td colSpan={6} className="p-8 text-center text-[#536B72]">No audit entries recorded.</td></tr>
                   ) : logs.map((l) => (
@@ -84,7 +84,7 @@ export default function AdminAuditLogsPage() {
                       <td className="px-4 py-3 font-mono font-semibold text-[#0E4D5C]">{l.action}</td>
                       <td className="px-4 py-3">{l.resourceType} {l.resourceId ? `(${l.resourceId.slice(0, 8)})` : ''}</td>
                       <td className="px-4 py-3"><Badge tone={l.outcome === 'success' ? 'sage' : 'danger'}>{l.outcome}</Badge></td>
-                      <td className="px-4 py-3 max-w-xs truncate text-[#3B5259]">{l.reason || l.correlationId || '—'}</td>
+                      <td className="px-4 py-3 max-w-xs truncate text-[#496168]">{l.reason || l.correlationId || '—'}</td>
                     </tr>
                   ))}
                 </tbody>

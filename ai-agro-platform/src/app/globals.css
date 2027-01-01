@@ -3,8 +3,8 @@
 
 @theme {
   /* ========================================
-     SATYAM AGROTECH — OCEAN-TEAL & EARTH
-     Deep Ocean-Teal · Sapphire · Botanical
+     SATYAM AGROTECH — OCEAN-TEAL DESIGN TOKENS
+     Advanced UI/UX & Usability Upgrade
      ======================================== */
   --color-ocean: #0e4d5c;
   --color-ocean-dark: #0d3b46;
@@ -17,7 +17,7 @@
   --color-botanical: #237a3b;
   --color-champagne: #d9a441;
 
-  /* Semantic brand aliases kept consistent with Ocean-Teal */
+  /* Semantic brand aliases aligned to Ocean-Teal */
   --color-forest: #0e4d5c;
   --color-forest-dark: #0d3b46;
   --color-forest-deep: #081e26;
@@ -47,7 +47,7 @@
   --color-info: #1d74a8;
   --color-info-soft: #ebf5fb;
 
-  /* Legacy aliases mapped harmoniously to the Ocean-Teal system */
+  /* Legacy aliases mapped harmoniously to Ocean-Teal */
   --color-primary: #0e4d5c;
   --color-primary-container: #146072;
   --color-secondary: #237a3b;
@@ -77,15 +77,6 @@
   --radius-card-lg: 1rem;
   --radius-control: 0.5rem;
   --radius-btn: 0.625rem;
-  --duration-fast: 120ms;
-  --duration-press: 120ms;
-  --duration-select: 180ms;
-  --duration-med: 180ms;
-  --duration-screen: 220ms;
-  --duration-panel: 220ms;
-  --duration-sheet: 240ms;
-  --duration-logo: 450ms;
-  --ease-fade: ease-out;
 }
 
 @layer base {
@@ -153,21 +144,20 @@
   }
 }
 
-/* Shared semantic buttons & card classes for public/legacy routes */
+/* Shared semantic buttons & card classes for public web routes */
 .btn-primary {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
   padding: 0.7rem 1.35rem;
-  border-radius: 0.75rem;
+  border-radius: 0.625rem;
   background-color: #0e4d5c;
   color: #ffffff;
   font-weight: 600;
   font-size: 0.9375rem;
   line-height: 1.25;
-  transition: background-color 160ms ease, transform 160ms ease, box-shadow 160ms ease;
-  box-shadow: 0 2px 8px rgba(14, 77, 92, 0.22);
+  transition: background-color 150ms ease, border-color 150ms ease;
   cursor: pointer;
 }
 .btn-primary:hover {
@@ -185,24 +175,24 @@
   justify-content: center;
   gap: 0.5rem;
   padding: 0.65rem 1.25rem;
-  border-radius: 0.75rem;
+  border-radius: 0.625rem;
   border: 1.5px solid #0e4d5c;
   background-color: transparent;
   color: #0e4d5c;
   font-weight: 600;
   font-size: 0.9375rem;
   line-height: 1.25;
-  transition: background-color 160ms ease, color 160ms ease;
+  transition: background-color 150ms ease, color 150ms ease;
   cursor: pointer;
 }
 .btn-outline:hover {
-  background-color: #e6f1f3;
+  background-color: #eaf1ef;
 }
 
 .card {
   background-color: #ffffff;
-  border: 1px solid #d5e0de;
-  border-radius: 1rem;
+  border: 1px solid #cad8d4;
+  border-radius: 0.75rem;
   padding: 1.5rem;
   box-shadow: var(--shadow-card);
 }
@@ -212,45 +202,42 @@
   line-height: 1.08;
   font-weight: 800;
   letter-spacing: -0.03em;
-  color: #0d2026;
+  color: #0d3b46;
 }
 .heading-h2 {
   font-size: clamp(1.75rem, 3vw, 2.5rem);
   line-height: 1.15;
   font-weight: 700;
   letter-spacing: -0.025em;
-  color: #0d2026;
+  color: #0d3b46;
 }
 .heading-h3 {
   font-size: clamp(1.3rem, 2.2vw, 1.75rem);
   line-height: 1.25;
   font-weight: 700;
   letter-spacing: -0.02em;
-  color: #0d2026;
+  color: #0d3b46;
 }
 .heading-h4 {
   font-size: 1.125rem;
   line-height: 1.35;
   font-weight: 700;
-  color: #0d2026;
+  color: #0d3b46;
 }
 .text-body {
   font-size: 0.975rem;
   line-height: 1.65;
-  color: #3b5259;
+  color: #496168;
 }
 .text-label {
   font-size: 0.875rem;
   line-height: 1.4;
   font-weight: 600;
-  color: #3b5259;
+  color: #496168;
 }
 
 .surface-grid-bg {
-  background-color: #f7f9f7;
-  background-image:
-    radial-gradient(at 0% 0%, rgba(230, 241, 243, 0.9) 0, transparent 48%),
-    radial-gradient(at 100% 100%, rgba(226, 236, 235, 0.9) 0, transparent 52%);
+  background-color: #f3f6f5;
 }
 
 /* Scrollbar polish */
@@ -262,11 +249,11 @@
   background: transparent;
 }
 .custom-scroll::-webkit-scrollbar-thumb {
-  background: #b7c8c5;
+  background: #9cb3ad;
   border-radius: 999px;
 }
 .custom-scroll::-webkit-scrollbar-thumb:hover {
-  background: #8fa6a2;
+  background: #738f88;
 }
 
 /* Leaflet map layering safety */
@@ -275,77 +262,26 @@
   z-index: 1;
 }
 
-/* Lightweight GPU-composited animations for affordable Android phones */
-@keyframes satyam-fade-in {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-@keyframes satyam-screen-enter {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes satyam-sheet-up {
-  from {
-    opacity: 0.6;
-    transform: translateY(24px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes satyam-logo-reveal {
-  from {
-    opacity: 0;
-    transform: scale(0.96);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
-
+/* Subtle interactive transitions (no decorative glow, wobble, or splash animations) */
 .satyam-screen-enter {
-  animation: satyam-screen-enter var(--duration-screen) var(--ease-fade) both;
+  animation: satyam-fade-enter 160ms ease-out both;
 }
 
 .satyam-sheet-enter {
-  animation: satyam-sheet-up var(--duration-sheet) var(--ease-fade) both;
+  animation: satyam-fade-enter 180ms ease-out both;
 }
 
-.satyam-logo-reveal {
-  animation: satyam-logo-reveal var(--duration-logo) var(--ease-fade) 300ms both;
-}
-
-.satyam-wordmark-reveal {
-  animation: satyam-fade-in 350ms var(--ease-fade) 750ms both;
-}
-
-.satyam-tagline-reveal {
-  animation: satyam-fade-in 400ms var(--ease-fade) 1100ms both;
+@keyframes satyam-fade-enter {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
 .satyam-card-press {
-  transition:
-    background-color var(--duration-select) var(--ease-fade),
-    border-color var(--duration-select) var(--ease-fade),
-    transform var(--duration-press) var(--ease-fade);
-}
-.satyam-card-press:active {
-  transform: scale(0.99);
+  transition: background-color 140ms ease, border-color 140ms ease;
 }
 
 /* Reduced motion support */

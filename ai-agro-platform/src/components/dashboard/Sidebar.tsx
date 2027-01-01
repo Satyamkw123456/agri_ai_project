@@ -30,10 +30,10 @@ import { logoutUser } from '@/store/authSlice';
 import { SatyamLogo } from '@/components/brand/SatyamLogo';
 
 /**
- * Farmer Application Navigation (Farmer-Only)
+ * Farmer Web Dashboard Navigation (Strictly Farmer-Only)
  *
  * Intentionally excludes ALL administrator navigation, buttons, or role switchers
- * so the farmer workspace (and future Android APK/AAB) remains strictly farmer-only.
+ * so the farmer workspace stays cleanly separated from the protected /admin portal.
  */
 export function Sidebar() {
   const pathname = usePathname();
@@ -88,7 +88,7 @@ export function Sidebar() {
     },
   ];
 
-  // Android-first primary bottom destinations: Home, Farms, Scan, Advisor, More
+  // Compact mobile-browser bottom destinations: Home, Farms, Scan, Advisor, More
   const bottomNav = [
     { short: t('dashboard.nav.home', 'Home'), href: '/dashboard', icon: LayoutDashboard },
     { short: t('dashboard.nav.farms', 'Farms'), href: '/dashboard/farms', icon: MapIcon },
@@ -106,7 +106,7 @@ export function Sidebar() {
         <div className="h-[72px] px-4 flex flex-col justify-center gap-0.5 border-b border-white/10 shrink-0">
           <SatyamLogo variant="sidebar" dark href="/dashboard" priority />
           <span className="pl-[46px] text-[9px] font-semibold uppercase tracking-[0.22em] text-[#49B6D6]">
-            {t('brand.farmerApp', 'Farmer App')}
+            {t('brand.farmerWorkspace', 'Farmer Workspace')}
           </span>
         </div>
 

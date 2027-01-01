@@ -146,7 +146,7 @@ export default function AdminAnalyticsPage() {
               <DSCardContent className="h-64">
                 <ResponsiveContainer width="100%" height="100%">
                   <LineChart data={data.userAnalytics.registrationsTrend}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#E3ECEB" vertical={false} />
+                    <CartesianGrid strokeDasharray="3 3" stroke="#DCE7E4" vertical={false} />
                     <XAxis dataKey="date" tick={{ fontSize: 10 }} />
                     <YAxis allowDecimals={false} tick={{ fontSize: 10 }} />
                     <Tooltip />
@@ -161,7 +161,7 @@ export default function AdminAnalyticsPage() {
               <DSCardContent className="h-64">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={data.agriculturalAnalytics.byCrop}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#E3ECEB" vertical={false} />
+                    <CartesianGrid strokeDasharray="3 3" stroke="#DCE7E4" vertical={false} />
                     <XAxis dataKey="crop" tick={{ fontSize: 10 }} />
                     <YAxis allowDecimals={false} tick={{ fontSize: 10 }} />
                     <Tooltip />
@@ -192,7 +192,7 @@ export default function AdminAnalyticsPage() {
               <DSCardContent className="h-64">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={data.productAnalytics.featureUsage} layout="vertical">
-                    <CartesianGrid strokeDasharray="3 3" stroke="#E3ECEB" horizontal={false} />
+                    <CartesianGrid strokeDasharray="3 3" stroke="#DCE7E4" horizontal={false} />
                     <XAxis type="number" allowDecimals={false} tick={{ fontSize: 10 }} />
                     <YAxis type="category" dataKey="feature" tick={{ fontSize: 10 }} width={120} />
                     <Tooltip />

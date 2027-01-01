@@ -70,19 +70,19 @@ export default function AdminContentPage() {
         actions={<DSButton size="sm" onClick={() => setSchemeModal(true)}><Plus className="w-4 h-4" /> New Scheme Draft</DSButton>}
       />
       {error && <ErrorBanner message={error} onRetry={load} />}
-      <div className="inline-flex p-1 rounded-xl bg-white border border-[#D5E0DE]">
-        <button type="button" onClick={() => setTab('schemes')} className={`px-4 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${tab === 'schemes' ? 'bg-[#0E4D5C] text-white' : 'text-[#3B5259]'}`}>Schemes ({schemes.length})</button>
-        <button type="button" onClick={() => setTab('items')} className={`px-4 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${tab === 'items' ? 'bg-[#0E4D5C] text-white' : 'text-[#3B5259]'}`}>Articles & FAQs ({items.length})</button>
-        <button type="button" onClick={() => setTab('revisions')} className={`px-4 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${tab === 'revisions' ? 'bg-[#0E4D5C] text-white' : 'text-[#3B5259]'}`}>Revisions</button>
+      <div className="inline-flex p-1 rounded-xl bg-white border border-[#CAD8D4]">
+        <button type="button" onClick={() => setTab('schemes')} className={`px-4 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${tab === 'schemes' ? 'bg-[#0E4D5C] text-white' : 'text-[#496168]'}`}>Schemes ({schemes.length})</button>
+        <button type="button" onClick={() => setTab('items')} className={`px-4 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${tab === 'items' ? 'bg-[#0E4D5C] text-white' : 'text-[#496168]'}`}>Articles & FAQs ({items.length})</button>
+        <button type="button" onClick={() => setTab('revisions')} className={`px-4 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${tab === 'revisions' ? 'bg-[#0E4D5C] text-white' : 'text-[#496168]'}`}>Revisions</button>
       </div>
 
       <DSCard className="overflow-hidden">
         {loading ? <TableSkeleton rows={5} cols={4} /> : tab === 'schemes' ? (
           <table className="w-full text-left text-xs sm:text-sm">
-            <thead className="bg-[#EDF3F2] uppercase text-xs text-[#3B5259]">
+            <thead className="bg-[#EAF1EF] uppercase text-xs text-[#496168]">
               <tr><th className="px-4 py-3">Scheme</th><th className="px-4 py-3">Scope</th><th className="px-4 py-3">Status</th><th className="px-4 py-3 text-right">Workflow</th></tr>
             </thead>
-            <tbody className="divide-y divide-[#E3ECEB]">
+            <tbody className="divide-y divide-[#DCE7E4]">
               {schemes.map((s) => (
                 <tr key={s.id}>
                   <td className="px-4 py-3 font-semibold">{s.name} <span className="text-[10px] text-[#536B72]">v{s.version}</span></td>
@@ -99,10 +99,10 @@ export default function AdminContentPage() {
           </table>
         ) : tab === 'items' ? (
           <table className="w-full text-left text-xs sm:text-sm">
-            <thead className="bg-[#EDF3F2] uppercase text-xs text-[#3B5259]">
+            <thead className="bg-[#EAF1EF] uppercase text-xs text-[#496168]">
               <tr><th className="px-4 py-3">Title</th><th className="px-4 py-3">Type</th><th className="px-4 py-3">Status</th><th className="px-4 py-3 text-right">Action</th></tr>
             </thead>
-            <tbody className="divide-y divide-[#E3ECEB]">
+            <tbody className="divide-y divide-[#DCE7E4]">
               {items.map((it) => (
                 <tr key={it.id}>
                   <td className="px-4 py-3 font-semibold">{it.title} <span className="text-[10px] text-[#536B72]">v{it.version}</span></td>
@@ -118,7 +118,7 @@ export default function AdminContentPage() {
         ) : (
           <>
             <DSCardHeader><h2 className="text-sm font-bold">Recent Revision History</h2></DSCardHeader>
-            <ul className="divide-y divide-[#E3ECEB] text-xs">
+            <ul className="divide-y divide-[#DCE7E4] text-xs">
               {revisions.map((r) => (
                 <li key={r.id} className="px-5 py-3 flex justify-between gap-2">
                   <div><strong>{r.title}</strong> ({r.contentType} v{r.version}) — {r.changeNote}</div>

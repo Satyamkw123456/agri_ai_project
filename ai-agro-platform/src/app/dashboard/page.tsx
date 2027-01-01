@@ -187,8 +187,8 @@ export default function DashboardHomePage() {
           statusLabel={t('onboarding.ready.unverified', 'Pending verification')}
           description={t('onboarding.verify.unverifiedNote', 'Your email address will stay marked unverified until a real code is verified.')}
           action={
-            <Link href="/onboarding?step=4">
-              <DSButton size="sm" variant="outline">{t('emailOtp.verifyBtn', 'Verify email')}</DSButton>
+            <Link href="/dashboard/settings">
+              <DSButton size="sm" variant="outline">{t('dashboard.nav.settings', 'Settings')}</DSButton>
             </Link>
           }
         />

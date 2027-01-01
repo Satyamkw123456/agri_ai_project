@@ -116,13 +116,13 @@ export default function AdminOverviewPage() {
           {/* Charts */}
           <div className="grid lg:grid-cols-2 gap-6">
             <DSCard>
-              <DSCardHeader><h2 className="text-sm font-bold text-[#0D2026]">Registrations Over Time ({days}d)</h2></DSCardHeader>
+              <DSCardHeader><h2 className="text-sm font-bold text-[#172D32]">Registrations Over Time ({days}d)</h2></DSCardHeader>
               <DSCardContent>
                 <div className="h-60">
                   {data.charts.registrationsTrend.length ? (
                     <ResponsiveContainer width="100%" height="100%">
                       <LineChart data={data.charts.registrationsTrend}>
-                        <CartesianGrid strokeDasharray="3 3" stroke="#E3ECEB" vertical={false} />
+                        <CartesianGrid strokeDasharray="3 3" stroke="#DCE7E4" vertical={false} />
                         <XAxis dataKey="date" tick={{ fontSize: 10 }} />
                         <YAxis allowDecimals={false} tick={{ fontSize: 10 }} />
                         <Tooltip />
@@ -134,13 +134,13 @@ export default function AdminOverviewPage() {
               </DSCardContent>
             </DSCard>
             <DSCard>
-              <DSCardHeader><h2 className="text-sm font-bold text-[#0D2026]">Crop Distribution (Active Farms)</h2></DSCardHeader>
+              <DSCardHeader><h2 className="text-sm font-bold text-[#172D32]">Crop Distribution (Active Farms)</h2></DSCardHeader>
               <DSCardContent>
                 <div className="h-60">
                   {data.charts.cropDistribution.length ? (
                     <ResponsiveContainer width="100%" height="100%">
                       <BarChart data={data.charts.cropDistribution}>
-                        <CartesianGrid strokeDasharray="3 3" stroke="#E3ECEB" vertical={false} />
+                        <CartesianGrid strokeDasharray="3 3" stroke="#DCE7E4" vertical={false} />
                         <XAxis dataKey="crop" tick={{ fontSize: 10 }} />
                         <YAxis allowDecimals={false} tick={{ fontSize: 10 }} />
                         <Tooltip />
@@ -157,15 +157,15 @@ export default function AdminOverviewPage() {
           <div className="grid lg:grid-cols-3 gap-6">
             <DSCard>
               <DSCardHeader>
-                <h2 className="text-sm font-bold text-[#0D2026]">Recent Users</h2>
+                <h2 className="text-sm font-bold text-[#172D32]">Recent Users</h2>
                 <Link href="/admin/users" className="text-xs font-semibold text-[#0E4D5C] hover:underline">View all</Link>
               </DSCardHeader>
               <DSCardContent className="p-0">
-                <ul className="divide-y divide-[#E3ECEB] text-xs">
+                <ul className="divide-y divide-[#DCE7E4] text-xs">
                   {data.recentUsers.length === 0 ? <li className="p-6 text-center text-[#536B72]">No users yet.</li> : data.recentUsers.map((u) => (
                     <li key={u.id} className="px-5 py-3 flex items-center justify-between gap-2">
                       <div className="min-w-0">
-                        <p className="font-semibold text-[#0D2026] truncate">{u.name || 'Unnamed'}</p>
+                        <p className="font-semibold text-[#172D32] truncate">{u.name || 'Unnamed'}</p>
                         <p className="text-[#536B72]">{u.phone} · {u.state || '—'}</p>
                       </div>
                       <Badge tone={u.status === 'suspended' ? 'danger' : 'sage'}>{u.role}</Badge>
@@ -177,15 +177,15 @@ export default function AdminOverviewPage() {
 
             <DSCard>
               <DSCardHeader>
-                <h2 className="text-sm font-bold text-[#0D2026]">Recent Scans</h2>
+                <h2 className="text-sm font-bold text-[#172D32]">Recent Scans</h2>
                 <Link href="/admin/scans" className="text-xs font-semibold text-[#0E4D5C] hover:underline">Queue</Link>
               </DSCardHeader>
               <DSCardContent className="p-0">
-                <ul className="divide-y divide-[#E3ECEB] text-xs">
+                <ul className="divide-y divide-[#DCE7E4] text-xs">
                   {data.recentScans.length === 0 ? <li className="p-6 text-center text-[#536B72]">No scans yet.</li> : data.recentScans.map((s) => (
                     <li key={s.id} className="px-5 py-3 flex items-center justify-between gap-2">
                       <div className="min-w-0">
-                        <p className="font-semibold text-[#0D2026] truncate">{s.diseaseName || 'Unknown'}</p>
+                        <p className="font-semibold text-[#172D32] truncate">{s.diseaseName || 'Unknown'}</p>
                         <p className="text-[#536B72]">{s.cropType} · {s.userName}</p>
                       </div>
                       <Badge tone={s.reviewStatus === 'unreviewed' ? 'amber' : 'sage'}>{s.reviewStatus}</Badge>
@@ -197,15 +197,15 @@ export default function AdminOverviewPage() {
 
             <DSCard>
               <DSCardHeader>
-                <h2 className="text-sm font-bold text-[#0D2026]">Recent Admin Actions</h2>
+                <h2 className="text-sm font-bold text-[#172D32]">Recent Admin Actions</h2>
                 <Link href="/admin/audit-logs" className="text-xs font-semibold text-[#0E4D5C] hover:underline">Audit log</Link>
               </DSCardHeader>
               <DSCardContent className="p-0">
-                <ul className="divide-y divide-[#E3ECEB] text-xs">
+                <ul className="divide-y divide-[#DCE7E4] text-xs">
                   {data.recentActions.length === 0 ? <li className="p-6 text-center text-[#536B72]">No audit actions yet.</li> : data.recentActions.map((a) => (
                     <li key={a.id} className="px-5 py-3 flex items-center justify-between gap-2">
                       <div className="min-w-0">
-                        <p className="font-semibold text-[#0D2026] truncate">{a.action}</p>
+                        <p className="font-semibold text-[#172D32] truncate">{a.action}</p>
                         <p className="text-[#536B72]">{a.actorRole || 'system'} · {new Date(a.createdAt).toLocaleString()}</p>
                       </div>
                       <Badge tone={a.outcome === 'success' ? 'sage' : 'danger'}>{a.outcome}</Badge>

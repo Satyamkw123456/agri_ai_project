@@ -102,7 +102,7 @@ export default function WeatherPage() {
           <div className="flex items-center justify-between flex-wrap gap-2 text-xs text-[#536B72]">
             <span className="inline-flex items-center gap-1.5">
               <MapPin className="w-3.5 h-3.5 text-[#237A3B]" />
-              Provider: <strong className="text-[#0D2026]">{data?.provider}</strong>
+              Provider: <strong className="text-[#172D32]">{data?.provider}</strong>
               {data?.current?.placeName ? ` · Station: ${data.current.placeName}` : ''}
             </span>
             <span>
@@ -116,28 +116,28 @@ export default function WeatherPage() {
               <div className="flex items-center justify-between text-xs font-semibold text-[#536B72] uppercase">
                 <span>Temperature</span><Thermometer className="w-4 h-4 text-[#C26B2B]" />
               </div>
-              <p className="text-3xl font-extrabold text-[#0D2026] mt-2 tabular-nums">{convertTemp(data?.current?.temperature)}</p>
+              <p className="text-3xl font-extrabold text-[#172D32] mt-2 tabular-nums">{convertTemp(data?.current?.temperature)}</p>
               <p className="text-xs text-[#536B72] mt-1 capitalize">{data?.current?.condition}</p>
             </DSCard>
             <DSCard className="p-5">
               <div className="flex items-center justify-between text-xs font-semibold text-[#536B72] uppercase">
                 <span>Feels Like</span><CloudSun className="w-4 h-4 text-[#237A3B]" />
               </div>
-              <p className="text-3xl font-extrabold text-[#0D2026] mt-2 tabular-nums">{convertTemp(data?.current?.feelsLike)}</p>
+              <p className="text-3xl font-extrabold text-[#172D32] mt-2 tabular-nums">{convertTemp(data?.current?.feelsLike)}</p>
               <p className="text-xs text-[#536B72] mt-1">Apparent surface temperature</p>
             </DSCard>
             <DSCard className="p-5">
               <div className="flex items-center justify-between text-xs font-semibold text-[#536B72] uppercase">
                 <span>Humidity</span><Droplets className="w-4 h-4 text-[#1D74A8]" />
               </div>
-              <p className="text-3xl font-extrabold text-[#0D2026] mt-2 tabular-nums">{data?.current?.humidity ?? '--'}%</p>
+              <p className="text-3xl font-extrabold text-[#172D32] mt-2 tabular-nums">{data?.current?.humidity ?? '--'}%</p>
               <p className="text-xs text-[#536B72] mt-1">Rain (1h): {data?.current?.precipitation ?? 0} mm</p>
             </DSCard>
             <DSCard className="p-5">
               <div className="flex items-center justify-between text-xs font-semibold text-[#536B72] uppercase">
                 <span>Wind Speed</span><Wind className="w-4 h-4 text-[#0E4D5C]" />
               </div>
-              <p className="text-3xl font-extrabold text-[#0D2026] mt-2 tabular-nums">{data?.current?.windSpeed ?? '--'} km/h</p>
+              <p className="text-3xl font-extrabold text-[#172D32] mt-2 tabular-nums">{data?.current?.windSpeed ?? '--'} km/h</p>
               <p className="text-xs text-[#536B72] mt-1">Spray limit: &lt; 15 km/h</p>
             </DSCard>
           </div>
@@ -150,7 +150,7 @@ export default function WeatherPage() {
                   <AlertTriangle className="w-5 h-5 text-[#C26B2B] shrink-0 mt-0.5" />
                   <div className="text-sm">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <strong className="text-[#0D2026]">{al.title}</strong>
+                      <strong className="text-[#172D32]">{al.title}</strong>
                       <Badge tone="amber">Forecast-derived</Badge>
                     </div>
                     <p className="text-xs text-[#6B4506] mt-0.5">{al.description}</p>
@@ -165,7 +165,7 @@ export default function WeatherPage() {
             <DSCard className="lg:col-span-8">
               <DSCardHeader>
                 <div>
-                  <h2 className="text-base font-bold text-[#0D2026]">5-Day Temperature Forecast</h2>
+                  <h2 className="text-base font-bold text-[#172D32]">5-Day Temperature Forecast</h2>
                   <p className="text-xs text-[#536B72]">Direct meteorological provider forecast</p>
                 </div>
                 <Badge tone="info">Provider Data</Badge>
@@ -175,9 +175,9 @@ export default function WeatherPage() {
                   <div className="h-64">
                     <ResponsiveContainer width="100%" height="100%">
                       <AreaChart data={chartData}>
-                        <CartesianGrid strokeDasharray="3 3" stroke="#E3ECEB" vertical={false} />
-                        <XAxis dataKey="day" tick={{ fontSize: 11, fill: '#3B5259' }} />
-                        <YAxis tick={{ fontSize: 11, fill: '#3B5259' }} />
+                        <CartesianGrid strokeDasharray="3 3" stroke="#DCE7E4" vertical={false} />
+                        <XAxis dataKey="day" tick={{ fontSize: 11, fill: '#496168' }} />
+                        <YAxis tick={{ fontSize: 11, fill: '#496168' }} />
                         <Tooltip />
                         <Area type="monotone" dataKey="max" name="Max Temp" stroke="#C26B2B" fill="#FDF0E5" strokeWidth={2} />
                         <Area type="monotone" dataKey="min" name="Min Temp" stroke="#237A3B" fill="#E6F1F3" strokeWidth={2} />
@@ -190,8 +190,8 @@ export default function WeatherPage() {
 
                 <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 mt-4">
                   {(data?.forecast || []).map((f) => (
-                    <div key={f.date} className="p-3 rounded-xl bg-[#F7F9F7] border border-[#D5E0DE] text-center text-xs">
-                      <p className="font-bold text-[#0D2026]">
+                    <div key={f.date} className="p-3 rounded-xl bg-[#F3F6F5] border border-[#CAD8D4] text-center text-xs">
+                      <p className="font-bold text-[#172D32]">
                         {new Date(f.date).toLocaleDateString('default', { weekday: 'short', day: 'numeric' })}
                       </p>
                       <p className="text-[11px] text-[#536B72] capitalize truncate mt-0.5">{f.desc}</p>
@@ -209,7 +209,7 @@ export default function WeatherPage() {
             <DSCard className="lg:col-span-4">
               <DSCardHeader>
                 <div>
-                  <h2 className="text-base font-bold text-[#0D2026] flex items-center gap-1.5">
+                  <h2 className="text-base font-bold text-[#172D32] flex items-center gap-1.5">
                     <Sparkles className="w-4 h-4 text-[#237A3B]" /> Field Insights
                   </h2>
                   <p className="text-xs text-[#536B72]">Platform-generated guidelines</p>
@@ -217,15 +217,15 @@ export default function WeatherPage() {
                 <Badge tone="sage">Advisory</Badge>
               </DSCardHeader>
               <DSCardContent className="space-y-3">
-                <div className="p-3.5 rounded-xl bg-[#F7F9F7] border border-[#D5E0DE]">
+                <div className="p-3.5 rounded-xl bg-[#F3F6F5] border border-[#CAD8D4]">
                   <span className="text-[10px] font-bold uppercase tracking-wider text-[#536B72]">Spray Window</span>
-                  <p className="text-sm font-bold text-[#0D2026] mt-1">{data?.spray?.status}</p>
-                  <p className="text-xs text-[#3B5259] mt-1 leading-relaxed">{data?.spray?.recommendation}</p>
+                  <p className="text-sm font-bold text-[#172D32] mt-1">{data?.spray?.status}</p>
+                  <p className="text-xs text-[#496168] mt-1 leading-relaxed">{data?.spray?.recommendation}</p>
                 </div>
                 {(data?.insights || []).map((ins, idx) => (
-                  <div key={idx} className="p-3.5 rounded-xl bg-white border border-[#E3ECEB]">
+                  <div key={idx} className="p-3.5 rounded-xl bg-white border border-[#DCE7E4]">
                     <span className="text-[10px] font-bold uppercase tracking-wider text-[#237A3B]">{ins.category}</span>
-                    <p className="text-xs text-[#3B5259] mt-1 leading-relaxed">{ins.message}</p>
+                    <p className="text-xs text-[#496168] mt-1 leading-relaxed">{ins.message}</p>
                   </div>
                 ))}
                 <p className="text-[11px] text-[#536B72] leading-relaxed">

@@ -75,7 +75,7 @@ export function KisanAIWidget() {
       </button>
 
       {isOpen && (
-        <div className="fixed bottom-36 lg:bottom-24 right-4 lg:right-6 w-[calc(100vw-2rem)] max-w-[370px] h-[480px] bg-white rounded-2xl shadow-2xl border border-[#D5E0DE] flex flex-col z-40 overflow-hidden">
+        <div className="fixed bottom-36 lg:bottom-24 right-4 lg:right-6 w-[calc(100vw-2rem)] max-w-[370px] h-[480px] bg-white rounded-2xl shadow-2xl border border-[#CAD8D4] flex flex-col z-40 overflow-hidden">
           <div className="bg-[#0E4D5C] p-4 text-white flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
               <div className="w-9 h-9 bg-white/15 rounded-xl flex items-center justify-center">
@@ -96,7 +96,7 @@ export function KisanAIWidget() {
             </button>
           </div>
 
-          <div className="flex-1 overflow-y-auto custom-scroll p-3.5 space-y-3 bg-[#F7F9F7]">
+          <div className="flex-1 overflow-y-auto custom-scroll p-3.5 space-y-3 bg-[#F3F6F5]">
             {messages.map((msg, idx) => (
               <div key={idx} className={`flex gap-2 ${msg.role === 'user' ? 'flex-row-reverse' : ''}`}>
                 <div
@@ -111,7 +111,7 @@ export function KisanAIWidget() {
                     className={`px-3 py-2 rounded-2xl text-xs leading-relaxed whitespace-pre-wrap ${
                       msg.role === 'user'
                         ? 'bg-[#0E4D5C] text-white rounded-tr-sm'
-                        : 'bg-white border border-[#D5E0DE] text-[#0D2026] rounded-tl-sm shadow-xs'
+                        : 'bg-white border border-[#CAD8D4] text-[#172D32] rounded-tl-sm shadow-xs'
                     }`}
                   >
                     {msg.content}
@@ -125,13 +125,13 @@ export function KisanAIWidget() {
                 <div className="w-7 h-7 rounded-full bg-[#E6F1F3] text-[#0E4D5C] flex items-center justify-center shrink-0">
                   <Bot size={14} />
                 </div>
-                <div className="px-3 py-2 bg-white border border-[#D5E0DE] rounded-2xl">Thinking...</div>
+                <div className="px-3 py-2 bg-white border border-[#CAD8D4] rounded-2xl">Thinking...</div>
               </div>
             )}
             <div ref={messagesEndRef} />
           </div>
 
-          <div className="p-2.5 bg-white border-t border-[#D5E0DE] flex items-center gap-1.5">
+          <div className="p-2.5 bg-white border-t border-[#CAD8D4] flex items-center gap-1.5">
             <VoiceInput compact language={activeLang} onResult={(text) => handleSend(text)} />
             <input
               type="text"
@@ -139,7 +139,7 @@ export function KisanAIWidget() {
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && handleSend(input)}
               placeholder="Ask about crop, weather, price..."
-              className="flex-1 h-10 bg-[#F7F9F7] border border-[#B7C8C5] rounded-xl px-3 text-xs focus:outline-none focus:border-[#237A3B] text-[#0D2026]"
+              className="flex-1 h-10 bg-[#F3F6F5] border border-[#9CB3AD] rounded-xl px-3 text-xs focus:outline-none focus:border-[#237A3B] text-[#172D32]"
             />
             <button
               type="button"

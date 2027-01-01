@@ -5,17 +5,15 @@ import { SiteChrome } from "@/components/layout/SiteChrome";
 import { ThemeProvider } from "@/context/ThemeContext";
 import { OfflineIndicator } from "@/components/ui/OfflineIndicator";
 import { PWAInit } from "@/components/PWAInit";
-import { NativeShellInit } from "@/components/NativeShellInit";
 import { ToastProvider } from "@/components/ui/primitives";
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#F7F9F7" },
+    { media: "(prefers-color-scheme: light)", color: "#F3F6F5" },
     { media: "(prefers-color-scheme: dark)", color: "#081E26" },
   ],
   width: "device-width",
   initialScale: 1,
-  viewportFit: "cover",
 };
 
 export const metadata: Metadata = {
@@ -61,7 +59,6 @@ export default function RootLayout({
           <Providers>
             <ToastProvider>
               <PWAInit />
-              <NativeShellInit />
               <div className="relative flex flex-col min-h-screen">
                 <OfflineIndicator />
                 <SiteChrome>{children}</SiteChrome>

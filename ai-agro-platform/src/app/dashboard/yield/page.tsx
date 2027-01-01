@@ -138,7 +138,7 @@ export default function YieldPage() {
       <div className="grid lg:grid-cols-12 gap-6">
         <DSCard className="lg:col-span-5">
           <DSCardHeader>
-            <h2 className="text-base font-bold text-[#0D2026]">Estimate Inputs</h2>
+            <h2 className="text-base font-bold text-[#172D32]">Estimate Inputs</h2>
           </DSCardHeader>
           <DSCardContent>
             <form
@@ -244,7 +244,7 @@ export default function YieldPage() {
         <div className="lg:col-span-7 space-y-6">
           <DSCard>
             <DSCardHeader>
-              <h2 className="text-base font-bold text-[#0D2026]">Projection & Assumptions</h2>
+              <h2 className="text-base font-bold text-[#172D32]">Projection & Assumptions</h2>
               {data?.mlAnalysis?.modelVersion && <Badge tone="neutral">{data.mlAnalysis.modelVersion}</Badge>}
             </DSCardHeader>
             <DSCardContent>
@@ -257,21 +257,21 @@ export default function YieldPage() {
               ) : (
                 <div className="space-y-5">
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                    <div className="p-3.5 rounded-xl bg-[#F7F9F7] border border-[#D5E0DE]">
+                    <div className="p-3.5 rounded-xl bg-[#F3F6F5] border border-[#CAD8D4]">
                       <span className="text-[10px] font-bold uppercase text-[#536B72]">Est. Range</span>
                       <p className="text-base font-extrabold text-[#0E4D5C] mt-1 tabular-nums">{data.estimatedYield}</p>
                     </div>
-                    <div className="p-3.5 rounded-xl bg-[#F7F9F7] border border-[#D5E0DE]">
+                    <div className="p-3.5 rounded-xl bg-[#F3F6F5] border border-[#CAD8D4]">
                       <span className="text-[10px] font-bold uppercase text-[#536B72]">Gross Value</span>
-                      <p className="text-base font-extrabold text-[#0D2026] mt-1 tabular-nums">{data.grossIncome}</p>
+                      <p className="text-base font-extrabold text-[#172D32] mt-1 tabular-nums">{data.grossIncome}</p>
                     </div>
                     <div className="p-3.5 rounded-xl bg-[#E6F1F3] border border-[#BDD8DC]">
                       <span className="text-[10px] font-bold uppercase text-[#237A3B]">Est. Net</span>
                       <p className="text-base font-extrabold text-[#0E4D5C] mt-1 tabular-nums">{data.netProfit}</p>
                     </div>
-                    <div className="p-3.5 rounded-xl bg-[#F7F9F7] border border-[#D5E0DE]">
+                    <div className="p-3.5 rounded-xl bg-[#F3F6F5] border border-[#CAD8D4]">
                       <span className="text-[10px] font-bold uppercase text-[#536B72]">Break-Even</span>
-                      <p className="text-base font-extrabold text-[#0D2026] mt-1 tabular-nums">
+                      <p className="text-base font-extrabold text-[#172D32] mt-1 tabular-nums">
                         {data.mlAnalysis?.breakEvenPricePerQuintal ? `₹${data.mlAnalysis.breakEvenPricePerQuintal}/q` : '—'}
                       </p>
                     </div>
@@ -281,9 +281,9 @@ export default function YieldPage() {
                     <div className="h-56">
                       <ResponsiveContainer width="100%" height="100%">
                         <BarChart data={rangeChartData}>
-                          <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E3ECEB" />
-                          <XAxis dataKey="band" tick={{ fontSize: 12, fill: '#3B5259' }} />
-                          <YAxis tick={{ fontSize: 12, fill: '#3B5259' }} unit=" q" />
+                          <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#DCE7E4" />
+                          <XAxis dataKey="band" tick={{ fontSize: 12, fill: '#496168' }} />
+                          <YAxis tick={{ fontSize: 12, fill: '#496168' }} unit=" q" />
                           <Tooltip />
                           <Bar dataKey="value" radius={[8, 8, 0, 0]} maxBarSize={64}>
                             {rangeChartData.map((entry, idx) => <Cell key={idx} fill={entry.color} />)}
@@ -294,9 +294,9 @@ export default function YieldPage() {
                   )}
 
                   {data.assumptions && data.assumptions.length > 0 && (
-                    <div className="p-4 rounded-xl bg-[#F7F9F7] border border-[#D5E0DE] text-xs space-y-1">
-                      <strong className="text-[#0D2026] uppercase tracking-wider text-[11px] block mb-1">Calculation Assumptions</strong>
-                      {data.assumptions.map((a, i) => <p key={i} className="text-[#3B5259]">• {a}</p>)}
+                    <div className="p-4 rounded-xl bg-[#F3F6F5] border border-[#CAD8D4] text-xs space-y-1">
+                      <strong className="text-[#172D32] uppercase tracking-wider text-[11px] block mb-1">Calculation Assumptions</strong>
+                      {data.assumptions.map((a, i) => <p key={i} className="text-[#496168]">• {a}</p>)}
                     </div>
                   )}
 
@@ -312,7 +312,7 @@ export default function YieldPage() {
 
           <DSCard>
             <DSCardHeader>
-              <h2 className="text-base font-bold text-[#0D2026]">Saved Estimates ({history.length})</h2>
+              <h2 className="text-base font-bold text-[#172D32]">Saved Estimates ({history.length})</h2>
             </DSCardHeader>
             <DSCardContent>
               {history.length === 0 ? (
@@ -320,7 +320,7 @@ export default function YieldPage() {
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs">
-                    <thead className="bg-[#EDF3F2] text-[#3B5259]">
+                    <thead className="bg-[#EAF1EF] text-[#496168]">
                       <tr>
                         <th className="px-3 py-2">Crop</th>
                         <th className="px-3 py-2">Area</th>
@@ -330,10 +330,10 @@ export default function YieldPage() {
                         <th className="px-3 py-2 text-right">Action</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#E3ECEB]">
+                    <tbody className="divide-y divide-[#DCE7E4]">
                       {history.map((h) => (
                         <tr key={h.id}>
-                          <td className="px-3 py-2.5 font-semibold text-[#0D2026]">{h.crop}</td>
+                          <td className="px-3 py-2.5 font-semibold text-[#172D32]">{h.crop}</td>
                           <td className="px-3 py-2.5 tabular-nums">{h.area} {h.areaUnit}</td>
                           <td className="px-3 py-2.5 tabular-nums">{h.estimatedLow}–{h.estimatedHigh} {h.unit}</td>
                           <td className="px-3 py-2.5">

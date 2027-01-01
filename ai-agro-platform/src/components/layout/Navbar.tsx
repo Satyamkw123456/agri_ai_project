@@ -27,7 +27,7 @@ export function Navbar() {
   ];
 
   return (
-    <header className="sticky top-0 z-50 bg-[#F7F9F7]/95 backdrop-blur-md border-b border-[#D5E0DE]">
+    <header className="sticky top-0 z-50 bg-[#F3F6F5]/95 backdrop-blur-md border-b border-[#CAD8D4]">
       <nav aria-label="Main navigation" className="container-custom h-[72px] flex items-center justify-between gap-4">
         <div className="hidden sm:inline-flex items-center shrink-0">
           <SatyamLogo variant="header" href="/" priority />
@@ -47,7 +47,7 @@ export function Navbar() {
                 href={link.href}
                 className={clsx(
                   'px-3 py-2 rounded-lg text-sm font-medium transition-colors',
-                  active ? 'bg-[#E6F1F3] text-[#0E4D5C] font-semibold' : 'text-[#3B5259] hover:text-[#0E4D5C] hover:bg-[#EDF3F2]'
+                  active ? 'bg-[#E6F1F3] text-[#0E4D5C] font-semibold' : 'text-[#496168] hover:text-[#0E4D5C] hover:bg-[#EAF1EF]'
                 )}
               >
                 {link.label}
@@ -84,7 +84,7 @@ export function Navbar() {
           onClick={() => setIsOpen(!isOpen)}
           aria-expanded={isOpen}
           aria-label={isOpen ? 'Close menu' : 'Open menu'}
-          className="lg:hidden p-2 rounded-xl text-[#0D2026] hover:bg-[#EDF3F2] cursor-pointer"
+          className="lg:hidden p-2 rounded-xl text-[#172D32] hover:bg-[#EAF1EF] cursor-pointer"
         >
           {isOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
         </button>
@@ -92,7 +92,7 @@ export function Navbar() {
 
       {/* Mobile drawer */}
       {isOpen && (
-        <div className="lg:hidden border-t border-[#D5E0DE] bg-[#F7F9F7] px-4 py-5 space-y-4 shadow-lg">
+        <div className="lg:hidden border-t border-[#CAD8D4] bg-[#F3F6F5] px-4 py-5 space-y-4 shadow-lg">
           <div className="flex flex-col space-y-1">
             {links.map((link) => (
               <Link
@@ -101,14 +101,14 @@ export function Navbar() {
                 onClick={() => setIsOpen(false)}
                 className={clsx(
                   'px-3 py-2.5 rounded-xl text-base font-medium',
-                  pathname === link.href ? 'bg-[#E6F1F3] text-[#0E4D5C] font-semibold' : 'text-[#0D2026] hover:bg-[#EDF3F2]'
+                  pathname === link.href ? 'bg-[#E6F1F3] text-[#0E4D5C] font-semibold' : 'text-[#172D32] hover:bg-[#EAF1EF]'
                 )}
               >
                 {link.label}
               </Link>
             ))}
           </div>
-          <div className="pt-3 border-t border-[#D5E0DE] space-y-3">
+          <div className="pt-3 border-t border-[#CAD8D4] space-y-3">
             <LanguageSwitcher />
             {!isMounted || !isAuthenticated ? (
               <div className="grid grid-cols-2 gap-2.5">

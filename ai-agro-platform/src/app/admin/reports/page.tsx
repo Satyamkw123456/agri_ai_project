@@ -151,7 +151,7 @@ export default function AdminReportsPage() {
       {error && <ErrorBanner message={error} />}
 
       <DSCard>
-        <DSCardHeader><h2 className="text-base font-bold text-[#0D2026]">Report Builder</h2></DSCardHeader>
+        <DSCardHeader><h2 className="text-base font-bold text-[#172D32]">Report Builder</h2></DSCardHeader>
         <DSCardContent className="space-y-5">
           <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="sm:col-span-2">
@@ -184,7 +184,7 @@ export default function AdminReportsPage() {
 
           {activeDef && (
             <div>
-              <span className="block text-xs font-semibold text-[#3B5259] mb-2">Permitted Columns (click to toggle)</span>
+              <span className="block text-xs font-semibold text-[#496168] mb-2">Permitted Columns (click to toggle)</span>
               <div className="flex flex-wrap gap-2">
                 {activeDef.columns.map((c) => {
                   const checked = selectedCols.includes(c.key);
@@ -194,7 +194,7 @@ export default function AdminReportsPage() {
                       type="button"
                       onClick={() => toggleCol(c.key)}
                       className={`px-3 py-1 rounded-full text-xs font-semibold border cursor-pointer ${
-                        checked ? 'bg-[#0E4D5C] text-white border-[#0E4D5C]' : 'bg-white text-[#3B5259] border-[#B7C8C5]'
+                        checked ? 'bg-[#0E4D5C] text-white border-[#0E4D5C]' : 'bg-white text-[#496168] border-[#9CB3AD]'
                       }`}
                     >
                       {c.label}
@@ -205,7 +205,7 @@ export default function AdminReportsPage() {
             </div>
           )}
 
-          <div className="flex flex-wrap gap-3 pt-2 border-t border-[#E3ECEB]">
+          <div className="flex flex-wrap gap-3 pt-2 border-t border-[#DCE7E4]">
             <DSButton variant="outline" loading={previewing} onClick={handlePreview}>
               <Eye className="w-4 h-4" /> Preview & Count
             </DSButton>
@@ -221,17 +221,17 @@ export default function AdminReportsPage() {
         <DSCard className="overflow-hidden">
           <DSCardHeader>
             <div>
-              <h2 className="text-sm font-bold text-[#0D2026]">Preview: {preview.title}</h2>
+              <h2 className="text-sm font-bold text-[#172D32]">Preview: {preview.title}</h2>
               <p className="text-xs text-[#536B72]">Showing first {preview.previewRows.length} of <strong>{preview.totalCount}</strong> matching records</p>
             </div>
             <Badge tone="sage">{preview.totalCount} total rows</Badge>
           </DSCardHeader>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="bg-[#EDF3F2] text-[#3B5259]">
+              <thead className="bg-[#EAF1EF] text-[#496168]">
                 <tr>{preview.columns.map((c) => <th key={c.key} className="px-3 py-2 font-semibold whitespace-nowrap">{c.label}</th>)}</tr>
               </thead>
-              <tbody className="divide-y divide-[#E3ECEB]">
+              <tbody className="divide-y divide-[#DCE7E4]">
                 {preview.previewRows.length === 0 ? (
                   <tr><td colSpan={preview.columns.length} className="p-6 text-center text-[#536B72]">No records match the applied filters.</td></tr>
                 ) : preview.previewRows.map((row, idx) => (
@@ -246,13 +246,13 @@ export default function AdminReportsPage() {
       )}
 
       <DSCard className="overflow-hidden">
-        <DSCardHeader><h2 className="text-sm font-bold text-[#0D2026]">Export History</h2></DSCardHeader>
+        <DSCardHeader><h2 className="text-sm font-bold text-[#172D32]">Export History</h2></DSCardHeader>
         {history.length === 0 ? (
           <TableSkeleton rows={0} cols={5} />
         ) : null}
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-[#EDF3F2] uppercase text-[#3B5259]">
+            <thead className="bg-[#EAF1EF] uppercase text-[#496168]">
               <tr>
                 <th className="px-4 py-3">Report</th>
                 <th className="px-4 py-3">Format</th>
@@ -262,7 +262,7 @@ export default function AdminReportsPage() {
                 <th className="px-4 py-3 text-right">Download</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#E3ECEB]">
+            <tbody className="divide-y divide-[#DCE7E4]">
               {history.length === 0 ? (
                 <tr><td colSpan={6} className="p-8 text-center text-[#536B72]">No exports generated yet.</td></tr>
               ) : history.map((h) => (

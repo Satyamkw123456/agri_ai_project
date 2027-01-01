@@ -160,7 +160,7 @@ export default function ScanHistoryPage() {
       <div className="grid lg:grid-cols-12 gap-6">
         <DSCard className="lg:col-span-8 overflow-hidden">
           <DSCardHeader>
-            <h2 className="text-base font-bold text-[#0D2026]">Recorded Scans ({total})</h2>
+            <h2 className="text-base font-bold text-[#172D32]">Recorded Scans ({total})</h2>
           </DSCardHeader>
           {loading ? (
             <TableSkeleton rows={6} cols={5} />
@@ -177,7 +177,7 @@ export default function ScanHistoryPage() {
             <>
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm">
-                  <thead className="bg-[#EDF3F2] text-[#3B5259] text-xs uppercase tracking-wider">
+                  <thead className="bg-[#EAF1EF] text-[#496168] text-xs uppercase tracking-wider">
                     <tr>
                       <th className="px-4 py-3 font-semibold">Finding</th>
                       <th className="px-4 py-3 font-semibold">Crop / Farm</th>
@@ -186,29 +186,29 @@ export default function ScanHistoryPage() {
                       <th className="px-4 py-3 font-semibold text-right">Actions</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#E3ECEB]">
+                  <tbody className="divide-y divide-[#DCE7E4]">
                     {scans.map((s) => (
-                      <tr key={s.id} className="hover:bg-[#F7F9F7]">
+                      <tr key={s.id} className="hover:bg-[#F3F6F5]">
                         <td className="px-4 py-3">
                           <div className="flex items-center gap-3">
                             {s.imageUrl ? (
                               // eslint-disable-next-line @next/next/no-img-element
-                              <img src={resolveMediaUrl(s.imageUrl)} alt={s.cropType} className="w-10 h-10 rounded-lg object-cover border border-[#D5E0DE] shrink-0" />
+                              <img src={resolveMediaUrl(s.imageUrl)} alt={s.cropType} className="w-10 h-10 rounded-lg object-cover border border-[#CAD8D4] shrink-0" />
                             ) : (
                               <div className="w-10 h-10 rounded-lg bg-[#E6F1F3] flex items-center justify-center shrink-0">
                                 <Camera className="w-4 h-4 text-[#237A3B]" />
                               </div>
                             )}
                             <div>
-                              <p className="font-semibold text-[#0D2026]">{s.confirmedDisease || s.diseaseName || 'Unknown'}</p>
+                              <p className="font-semibold text-[#172D32]">{s.confirmedDisease || s.diseaseName || 'Unknown'}</p>
                               <p className="text-[11px] text-[#536B72]">
                                 {s.reviewStatus === 'confirmed' ? 'Expert confirmed' : s.reviewStatus === 'corrected' ? 'Expert corrected' : 'AI prediction'}
                               </p>
                             </div>
                           </div>
                         </td>
-                        <td className="px-4 py-3 text-xs text-[#3B5259]">
-                          <p className="font-semibold text-[#0D2026]">{s.cropType}</p>
+                        <td className="px-4 py-3 text-xs text-[#496168]">
+                          <p className="font-semibold text-[#172D32]">{s.cropType}</p>
                           <p>{s.farm?.name || 'Unlinked'}</p>
                         </td>
                         <td className="px-4 py-3">
@@ -247,16 +247,16 @@ export default function ScanHistoryPage() {
 
         <DSCard className="lg:col-span-4">
           <DSCardHeader>
-            <h2 className="text-base font-bold text-[#0D2026]">Scans by Crop (Current Page)</h2>
+            <h2 className="text-base font-bold text-[#172D32]">Scans by Crop (Current Page)</h2>
           </DSCardHeader>
           <DSCardContent>
             {chartData.length > 0 ? (
               <div className="h-64">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={chartData}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#E3ECEB" vertical={false} />
-                    <XAxis dataKey="crop" tick={{ fontSize: 11, fill: '#3B5259' }} />
-                    <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#3B5259' }} />
+                    <CartesianGrid strokeDasharray="3 3" stroke="#DCE7E4" vertical={false} />
+                    <XAxis dataKey="crop" tick={{ fontSize: 11, fill: '#496168' }} />
+                    <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#496168' }} />
                     <Tooltip />
                     <Bar dataKey="count" fill="#237A3B" radius={[6, 6, 0, 0]} />
                   </BarChart>
@@ -284,7 +284,7 @@ export default function ScanHistoryPage() {
               <img
                 src={resolveMediaUrl(selected.imageUrl)}
                 alt={selected.cropType}
-                className="w-full max-h-72 object-contain rounded-xl bg-[#F7F9F7] border border-[#D5E0DE]"
+                className="w-full max-h-72 object-contain rounded-xl bg-[#F3F6F5] border border-[#CAD8D4]"
               />
             )}
             <div className="flex flex-wrap gap-2">
@@ -297,7 +297,7 @@ export default function ScanHistoryPage() {
             {selected.notes && (
               <div>
                 <h3 className="text-xs font-bold uppercase text-[#536B72] mb-1">Your Notes</h3>
-                <p className="text-sm text-[#0D2026]">{selected.notes}</p>
+                <p className="text-sm text-[#172D32]">{selected.notes}</p>
               </div>
             )}
             {selected.treatment && (

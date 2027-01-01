@@ -14,7 +14,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { apiService } from '@/services/apiService';
-import { nativeLocation } from '@/lib/native/platform';
+import { getBrowserPosition } from '@/lib/browserUtils';
 import { useFarmerContext } from '@/components/dashboard/FarmerContext';
 import type { FarmRecord } from '@/hooks/useLiveFeeds';
 import type { MapMode } from '@/components/farms/FarmMapClient';
@@ -156,7 +156,7 @@ function FarmsContent() {
   };
 
   const handleUseMyLocation = async () => {
-    const pos = await nativeLocation.getCurrentPosition();
+    const pos = await getBrowserPosition();
     if ('latitude' in pos) {
       setLatStr(pos.latitude.toFixed(6));
       setLonStr(pos.longitude.toFixed(6));
@@ -165,7 +165,7 @@ function FarmsContent() {
     } else {
       notify(
         pos.denied
-          ? 'Location permission denied. Tap Draw Boundary to mark your plot manually.'
+          ? 'Location permission denied. Allow location access in browser settings or draw your boundary manually.'
           : pos.error || 'Unable to read GPS location. Try drawing your boundary manually.',
         'warning'
       );

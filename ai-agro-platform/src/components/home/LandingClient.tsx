@@ -233,7 +233,7 @@ export function LandingClient() {
 
       {/* Transparent Platform Scope Strip (NO unverified marketing claims) */}
       <section className="relative z-20 -mt-8 container-custom">
-        <div className="bg-white border border-[#D5E0DE] rounded-2xl shadow-[0_8px_30px_-14px_rgba(14,77,92,0.18)] grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-[#E3ECEB]">
+        <div className="bg-white border border-[#CAD8D4] rounded-2xl shadow-[0_8px_30px_-14px_rgba(14,77,92,0.18)] grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-[#DCE7E4]">
           {[
             { value: '9 Tools', label: 'Integrated Modules', note: 'Scan, weather, calendar, market & more' },
             { value: '3 Languages', label: 'Multilingual UI', note: 'English · हिन्दी · मराठी' },
@@ -261,12 +261,12 @@ export function LandingClient() {
 
         <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-5">
           {CHALLENGES.map((item) => (
-            <div key={item.problem} className="bg-white border border-[#D5E0DE] rounded-2xl p-6 shadow-xs flex flex-col gap-3">
+            <div key={item.problem} className="bg-white border border-[#CAD8D4] rounded-2xl p-6 shadow-xs flex flex-col gap-3">
               <div className="flex items-start gap-2.5 text-sm font-bold text-[#9A4D16]">
                 <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-[#C26B2B]" />
                 <span>{item.problem}</span>
               </div>
-              <div className="flex items-start gap-2.5 text-sm text-[#3B5259] leading-relaxed">
+              <div className="flex items-start gap-2.5 text-sm text-[#496168] leading-relaxed">
                 <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-[#237A3B]" />
                 <span>{item.solution}</span>
               </div>
@@ -276,7 +276,7 @@ export function LandingClient() {
       </section>
 
       {/* Core Features */}
-      <section id="core-features" className="section-padding bg-[#EDF3F2] border-y border-[#D5E0DE]">
+      <section id="core-features" className="section-padding bg-[#EAF1EF] border-y border-[#CAD8D4]">
         <div className="container-custom">
           <div className="text-center max-w-2xl mx-auto mb-12">
             <span className="text-xs font-bold uppercase tracking-widest text-[#237A3B]">Complete Ecosystem</span>
@@ -292,13 +292,13 @@ export function LandingClient() {
               return (
                 <div
                   key={feat.title}
-                  className="bg-white border border-[#D5E0DE] rounded-2xl p-6 hover:border-[#237A3B]/50 hover:shadow-md transition-all flex flex-col"
+                  className="bg-white border border-[#CAD8D4] rounded-2xl p-6 hover:border-[#237A3B]/50 hover:shadow-md transition-all flex flex-col"
                 >
                   <div className="w-11 h-11 rounded-xl bg-[#E6F1F3] text-[#0E4D5C] flex items-center justify-center mb-4">
                     <Icon className="w-5 h-5" />
                   </div>
-                  <h3 className="text-lg font-bold text-[#0D2026] mb-2">{feat.title}</h3>
-                  <p className="text-sm text-[#3B5259] leading-relaxed flex-1">{feat.desc}</p>
+                  <h3 className="text-lg font-bold text-[#172D32] mb-2">{feat.title}</h3>
+                  <p className="text-sm text-[#496168] leading-relaxed flex-1">{feat.desc}</p>
                   <Link
                     href={feat.href}
                     className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#0E4D5C] hover:text-[#237A3B] mt-4"
@@ -321,12 +321,12 @@ export function LandingClient() {
 
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
           {JOURNEY_STEPS.map((s) => (
-            <div key={s.step} className="relative bg-white border border-[#D5E0DE] rounded-2xl p-6">
+            <div key={s.step} className="relative bg-white border border-[#CAD8D4] rounded-2xl p-6">
               <span className="text-xs font-extrabold tracking-widest text-[#237A3B] bg-[#E6F1F3] px-2.5 py-1 rounded-full">
                 STEP {s.step}
               </span>
-              <h3 className="text-lg font-bold text-[#0D2026] mt-4 mb-2">{s.title}</h3>
-              <p className="text-sm text-[#3B5259] leading-relaxed">{s.desc}</p>
+              <h3 className="text-lg font-bold text-[#172D32] mt-4 mb-2">{s.title}</h3>
+              <p className="text-sm text-[#496168] leading-relaxed">{s.desc}</p>
             </div>
           ))}
         </div>
@@ -374,24 +374,24 @@ export function LandingClient() {
       {/* Practical Trust Pillars */}
       <section className="section-padding container-custom">
         <div className="grid md:grid-cols-3 gap-6">
-          <div className="bg-white border border-[#D5E0DE] rounded-2xl p-6">
+          <div className="bg-white border border-[#CAD8D4] rounded-2xl p-6">
             <ShieldCheck className="w-7 h-7 text-[#0E4D5C] mb-4" />
             <h3 className="text-lg font-bold mb-2">Role-Scoped Privacy</h3>
-            <p className="text-sm text-[#3B5259] leading-relaxed">
+            <p className="text-sm text-[#496168] leading-relaxed">
               Server-enforced ownership checks protect private farm coordinates, scans, and advisor chats. Data export and deletion controls live inside Settings.
             </p>
           </div>
-          <div className="bg-white border border-[#D5E0DE] rounded-2xl p-6">
+          <div className="bg-white border border-[#CAD8D4] rounded-2xl p-6">
             <Languages className="w-7 h-7 text-[#0E4D5C] mb-4" />
             <h3 className="text-lg font-bold mb-2">English, हिन्दी & मराठी</h3>
-            <p className="text-sm text-[#3B5259] leading-relaxed">
+            <p className="text-sm text-[#496168] leading-relaxed">
               Switch languages instantly without reloading the page. Rendered with Devanagari typography designed for readability on small Android screens.
             </p>
           </div>
-          <div className="bg-white border border-[#D5E0DE] rounded-2xl p-6">
+          <div className="bg-white border border-[#CAD8D4] rounded-2xl p-6">
             <WifiOff className="w-7 h-7 text-[#0E4D5C] mb-4" />
             <h3 className="text-lg font-bold mb-2">Low-Connectivity Honest UX</h3>
-            <p className="text-sm text-[#3B5259] leading-relaxed">
+            <p className="text-sm text-[#496168] leading-relaxed">
               Clearly flags when actions require internet and separates pending offline queues from confirmed server records. Wipes account caches on sign-out.
             </p>
           </div>
@@ -399,7 +399,7 @@ export function LandingClient() {
       </section>
 
       {/* FAQ Accordion */}
-      <section id="faq" className="section-padding bg-[#EDF3F2] border-t border-[#D5E0DE]">
+      <section id="faq" className="section-padding bg-[#EAF1EF] border-t border-[#CAD8D4]">
         <div className="container-custom max-w-3xl">
           <div className="text-center mb-10">
             <span className="text-xs font-bold uppercase tracking-widest text-[#237A3B]">Frequently Asked Questions</span>
@@ -410,18 +410,18 @@ export function LandingClient() {
             {FAQS.map((faq, idx) => {
               const isOpen = openFaq === idx;
               return (
-                <div key={faq.q} className="bg-white border border-[#D5E0DE] rounded-2xl overflow-hidden">
+                <div key={faq.q} className="bg-white border border-[#CAD8D4] rounded-2xl overflow-hidden">
                   <button
                     type="button"
                     aria-expanded={isOpen}
                     onClick={() => setOpenFaq(isOpen ? null : idx)}
-                    className="w-full px-5 py-4 text-left flex items-center justify-between gap-4 font-semibold text-sm sm:text-base text-[#0D2026] hover:bg-[#F7F9F7] cursor-pointer"
+                    className="w-full px-5 py-4 text-left flex items-center justify-between gap-4 font-semibold text-sm sm:text-base text-[#172D32] hover:bg-[#F3F6F5] cursor-pointer"
                   >
                     <span>{faq.q}</span>
                     <ChevronDown className={clsx('w-5 h-5 text-[#237A3B] shrink-0 transition-transform', isOpen && 'rotate-180')} />
                   </button>
                   {isOpen && (
-                    <div className="px-5 pb-5 text-sm text-[#3B5259] leading-relaxed border-t border-[#EDF3F2] pt-3">
+                    <div className="px-5 pb-5 text-sm text-[#496168] leading-relaxed border-t border-[#EAF1EF] pt-3">
                       {faq.a}
                     </div>
                   )}
@@ -436,7 +436,7 @@ export function LandingClient() {
       <section className="py-16 container-custom">
         <div className="rounded-3xl bg-[#081E26] border border-[#0E4D5C] text-white p-8 sm:p-12 flex flex-col lg:flex-row items-center justify-between gap-8 shadow-xl">
           <div className="flex flex-col sm:flex-row items-center sm:items-start gap-6 text-center sm:text-left">
-            <div className="bg-[#F7F9F7] rounded-2xl p-4 shadow-md shrink-0">
+            <div className="bg-[#F3F6F5] rounded-2xl p-4 shadow-md shrink-0">
               <SatyamLogo variant="stacked" size={92} href={null} />
             </div>
             <div className="max-w-xl">

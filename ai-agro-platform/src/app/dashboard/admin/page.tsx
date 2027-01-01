@@ -9,7 +9,7 @@ export default function LegacyDashboardAdminRedirect() {
     router.replace('/admin');
   }, [router]);
   return (
-    <div className="p-12 text-center text-sm text-[#3B5259]">
+    <div className="p-12 text-center text-sm text-[#496168]">
       Redirecting to the dedicated Administrator Portal (/admin)...
     </div>
   );

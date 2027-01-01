@@ -111,7 +111,7 @@ export default function AdminScansPage() {
           <>
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs sm:text-sm">
-                <thead className="bg-[#EDF3F2] text-[#3B5259] uppercase text-xs">
+                <thead className="bg-[#EAF1EF] text-[#496168] uppercase text-xs">
                   <tr>
                     <th className="px-4 py-3">Prediction</th>
                     <th className="px-4 py-3">Crop / Farmer</th>
@@ -121,7 +121,7 @@ export default function AdminScansPage() {
                     <th className="px-4 py-3 text-right">Review</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#E3ECEB]">
+                <tbody className="divide-y divide-[#DCE7E4]">
                   {scans.map((s) => (
                     <tr key={s.id}>
                       <td className="px-4 py-3">
@@ -132,7 +132,7 @@ export default function AdminScansPage() {
                       <td className="px-4 py-3 tabular-nums text-xs">{s.confidence != null ? `${s.confidence}%` : '—'}</td>
                       <td className="px-4 py-3">
                         <Badge tone={s.reviewStatus === 'confirmed' ? 'sage' : s.reviewStatus === 'corrected' ? 'amber' : 'neutral'}>{s.reviewStatus}</Badge>
-                        {s.confirmedDisease && <p className="text-[11px] text-[#3B5259] mt-0.5">{s.confirmedDisease}</p>}
+                        {s.confirmedDisease && <p className="text-[11px] text-[#496168] mt-0.5">{s.confirmedDisease}</p>}
                       </td>
                       <td className="px-4 py-3 text-xs text-[#536B72]">{s.provider || '—'}</td>
                       <td className="px-4 py-3 text-right">
@@ -152,7 +152,7 @@ export default function AdminScansPage() {
 
       <Modal open={Boolean(reviewTarget)} onClose={() => setReviewTarget(null)} title="Expert Scan Review">
         <div className="space-y-4">
-          <p className="text-xs text-[#3B5259]">AI Predicted: <strong>{reviewTarget?.diseaseName}</strong> on <strong>{reviewTarget?.cropType}</strong></p>
+          <p className="text-xs text-[#496168]">AI Predicted: <strong>{reviewTarget?.diseaseName}</strong> on <strong>{reviewTarget?.cropType}</strong></p>
           <div>
             <Label htmlFor="rv-status">Decision</Label>
             <Select id="rv-status" value={reviewStatus} onChange={(e) => setReviewStatus(e.target.value)}>

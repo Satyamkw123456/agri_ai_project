@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback, useMemo } from 'react';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
 import { Search, Download, ShoppingCart, RefreshCw } from 'lucide-react';
 import { apiService } from '@/services/apiService';
-import { nativeFiles } from '@/lib/native/platform';
+import { downloadBlob } from '@/lib/browserUtils';
 import type { MarketPriceRecord } from '@/hooks/useLiveFeeds';
 import {
   PageHeader,
@@ -95,7 +95,7 @@ export default function MarketPage() {
         .join(',')
     );
     const blob = new Blob([`\uFEFF${headers.join(',')}\r\n${rows.join('\r\n')}`], { type: 'text/csv;charset=utf-8' });
-    void nativeFiles.saveAndShareBlob(blob, `mandi-prices-${new Date().toISOString().slice(0, 10)}.csv`);
+    downloadBlob(blob, `mandi-prices-${new Date().toISOString().slice(0, 10)}.csv`);
   };
 
   const chartData = useMemo(() => {
@@ -165,15 +165,15 @@ export default function MarketPage() {
       {chartData.length > 0 && (
         <DSCard>
           <DSCardHeader>
-            <h2 className="text-base font-bold text-[#0D2026]">Reported Modal Price Comparison (₹/Quintal)</h2>
+            <h2 className="text-base font-bold text-[#172D32]">Reported Modal Price Comparison (₹/Quintal)</h2>
           </DSCardHeader>
           <DSCardContent>
             <div className="h-64">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={chartData}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E3ECEB" />
-                  <XAxis dataKey="label" tick={{ fontSize: 10, fill: '#3B5259' }} interval={0} angle={-15} textAnchor="end" height={50} />
-                  <YAxis tick={{ fontSize: 11, fill: '#3B5259' }} />
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#DCE7E4" />
+                  <XAxis dataKey="label" tick={{ fontSize: 10, fill: '#496168' }} interval={0} angle={-15} textAnchor="end" height={50} />
+                  <YAxis tick={{ fontSize: 11, fill: '#496168' }} />
                   <Tooltip />
                   <Bar dataKey="price" fill="#0E4D5C" radius={[6, 6, 0, 0]} />
                 </BarChart>
@@ -185,7 +185,7 @@ export default function MarketPage() {
 
       <DSCard className="overflow-hidden">
         <DSCardHeader>
-          <h2 className="text-base font-bold text-[#0D2026]">Mandi Price Table ({prices.length})</h2>
+          <h2 className="text-base font-bold text-[#172D32]">Mandi Price Table ({prices.length})</h2>
         </DSCardHeader>
         {loading ? (
           <TableSkeleton rows={6} cols={6} />
@@ -200,7 +200,7 @@ export default function MarketPage() {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="bg-[#EDF3F2] text-[#3B5259] text-xs uppercase tracking-wider">
+              <thead className="bg-[#EAF1EF] text-[#496168] text-xs uppercase tracking-wider">
                 <tr>
                   <th className="px-4 py-3 font-semibold">Commodity</th>
                   <th className="px-4 py-3 font-semibold">Mandi / Location</th>
@@ -210,22 +210,22 @@ export default function MarketPage() {
                   <th className="px-4 py-3 font-semibold">Reported</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E3ECEB]">
+              <tbody className="divide-y divide-[#DCE7E4]">
                 {prices.map((row) => (
-                  <tr key={row.id} className="hover:bg-[#F7F9F7]">
+                  <tr key={row.id} className="hover:bg-[#F3F6F5]">
                     <td className="px-4 py-3">
-                      <p className="font-semibold text-[#0D2026]">{row.crop}</p>
+                      <p className="font-semibold text-[#172D32]">{row.crop}</p>
                       <p className="text-xs text-[#536B72]">{row.variety}</p>
                     </td>
                     <td className="px-4 py-3 text-xs">
-                      <p className="font-semibold text-[#0D2026]">{row.mandi}</p>
+                      <p className="font-semibold text-[#172D32]">{row.mandi}</p>
                       <p className="text-[#536B72]">{row.district}, {row.state}</p>
                     </td>
                     <td className="px-4 py-3 font-bold text-[#0E4D5C] tabular-nums">
                       ₹{row.price.toLocaleString('en-IN')}
                       <span className="text-[10px] font-normal text-[#536B72] block">{row.unit || 'Rs/Quintal'}</span>
                     </td>
-                    <td className="px-4 py-3 text-xs text-[#3B5259] uppercase">{row.source || '—'}</td>
+                    <td className="px-4 py-3 text-xs text-[#496168] uppercase">{row.source || '—'}</td>
                     <td className="px-4 py-3"><DataStatusBadge status={row.dataStatus} /></td>
                     <td className="px-4 py-3 text-xs text-[#536B72] tabular-nums whitespace-nowrap">
                       {new Date(row.reportedDate || row.date).toLocaleDateString()}

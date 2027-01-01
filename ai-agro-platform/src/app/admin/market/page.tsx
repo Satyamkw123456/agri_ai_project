@@ -106,7 +106,7 @@ export default function AdminMarketPage() {
           <>
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs sm:text-sm">
-                <thead className="bg-[#EDF3F2] uppercase text-xs text-[#3B5259]">
+                <thead className="bg-[#EAF1EF] uppercase text-xs text-[#496168]">
                   <tr>
                     <th className="px-4 py-3">Commodity</th>
                     <th className="px-4 py-3">Mandi</th>
@@ -116,7 +116,7 @@ export default function AdminMarketPage() {
                     <th className="px-4 py-3 text-right">Correct</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#E3ECEB]">
+                <tbody className="divide-y divide-[#DCE7E4]">
                   {prices.map((p) => (
                     <tr key={p.id}>
                       <td className="px-4 py-3 font-semibold">{p.crop} <span className="text-xs font-normal text-[#536B72]">({p.variety})</span></td>

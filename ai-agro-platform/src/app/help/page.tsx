@@ -25,9 +25,9 @@ export default function HelpPage() {
 
       <div className="grid md:grid-cols-2 gap-5 mb-12">
         {GUIDES.map((g) => (
-          <div key={g.title} className="bg-white border border-[#D5E0DE] rounded-2xl p-6">
-            <h2 className="font-bold text-base text-[#0D2026] mb-2">{g.title}</h2>
-            <p className="text-sm text-[#3B5259] leading-relaxed">{g.body}</p>
+          <div key={g.title} className="bg-white border border-[#CAD8D4] rounded-2xl p-6">
+            <h2 className="font-bold text-base text-[#172D32] mb-2">{g.title}</h2>
+            <p className="text-sm text-[#496168] leading-relaxed">{g.body}</p>
           </div>
         ))}
       </div>

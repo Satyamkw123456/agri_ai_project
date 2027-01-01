@@ -52,7 +52,7 @@ export default function AdminWeatherPage() {
         {loading ? <TableSkeleton rows={4} cols={5} /> : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="bg-[#EDF3F2] uppercase text-[#3B5259]">
+              <thead className="bg-[#EAF1EF] uppercase text-[#496168]">
                 <tr>
                   <th className="px-4 py-3">Rounded Grid</th>
                   <th className="px-4 py-3">Provider</th>
@@ -61,7 +61,7 @@ export default function AdminWeatherPage() {
                   <th className="px-4 py-3">Last Refreshed</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E3ECEB]">
+              <tbody className="divide-y divide-[#DCE7E4]">
                 {(!data?.regions || data.regions.length === 0) ? (
                   <tr><td colSpan={5} className="p-8 text-center text-[#536B72]">No weather cache entries yet.</td></tr>
                 ) : data.regions.map((r) => (

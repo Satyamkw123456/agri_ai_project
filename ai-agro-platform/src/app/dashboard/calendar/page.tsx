@@ -20,7 +20,6 @@ import { clsx } from 'clsx';
 import { useTranslation } from 'react-i18next';
 import { apiService } from '@/services/apiService';
 import { offlineService } from '@/services/offlineService';
-import { nativeNotifications } from '@/lib/native/platform';
 import { useAppSelector } from '@/store/hooks';
 import { useCalendarAI } from '@/hooks/useLiveFeeds';
 import { useFarmerContext } from '@/components/dashboard/FarmerContext';
@@ -186,15 +185,7 @@ export default function SmartCalendarPage() {
         });
         notify(t('offline.savedLocally', 'Saved locally — waiting to sync.'), 'warning');
       } else {
-        const created = (await apiService.createCalendarEvent(payload)) as { event?: { id?: string } };
-        if (created?.event?.id) {
-          void nativeNotifications.scheduleTaskReminder({
-            id: created.event.id,
-            title: payload.title,
-            body: payload.crop ? `${payload.activityType.replace('_', ' ')} · ${payload.crop}` : payload.activityType.replace('_', ' '),
-            at: new Date(payload.startAt),
-          });
-        }
+        await apiService.createCalendarEvent(payload);
         notify('Voice task saved to your calendar.', 'success');
         await loadEvents();
       }
@@ -290,12 +281,6 @@ export default function SmartCalendarPage() {
       };
       if (editing) {
         await apiService.updateCalendarEvent(editing.id, payload);
-        void nativeNotifications.scheduleTaskReminder({
-          id: editing.id,
-          title: payload.title,
-          body: payload.crop ? `${payload.activityType.replace('_', ' ')} · ${payload.crop}` : payload.activityType.replace('_', ' '),
-          at: new Date(payload.startAt),
-        });
         notify('Task updated.', 'success');
       } else if (!navigator.onLine && user?.id) {
         await offlineService.queueJsonMutation({
@@ -307,15 +292,7 @@ export default function SmartCalendarPage() {
         });
         notify(t('offline.savedLocally', 'Saved locally — waiting to sync.'), 'warning');
       } else {
-        const created = (await apiService.createCalendarEvent(payload)) as { event?: { id?: string } };
-        if (created?.event?.id) {
-          void nativeNotifications.scheduleTaskReminder({
-            id: created.event.id,
-            title: payload.title,
-            body: payload.crop ? `${payload.activityType.replace('_', ' ')} · ${payload.crop}` : payload.activityType.replace('_', ' '),
-            at: new Date(payload.startAt),
-          });
-        }
+        await apiService.createCalendarEvent(payload);
         notify('Task saved to calendar.', 'success');
       }
       setModalOpen(false);
@@ -331,9 +308,6 @@ export default function SmartCalendarPage() {
     const next = ev.status === 'completed' ? 'pending' : 'completed';
     try {
       await apiService.updateCalendarEvent(ev.id, { status: next });
-      if (next === 'completed') {
-        void nativeNotifications.cancelTaskReminder(ev.id);
-      }
       loadEvents();
     } catch {
       notify('Could not update status.', 'error');
@@ -344,7 +318,6 @@ export default function SmartCalendarPage() {
     if (!deleteId) return;
     try {
       await apiService.deleteCalendarEvent(deleteId);
-      void nativeNotifications.cancelTaskReminder(deleteId);
       notify('Event deleted.', 'success');
       loadEvents();
     } catch {
@@ -408,7 +381,7 @@ export default function SmartCalendarPage() {
       <DSCard>
         <DSCardContent className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="flex items-center gap-2 flex-wrap">
-            <div className="inline-flex p-1 rounded-xl bg-[#EDF3F2] border border-[#D5E0DE]">
+            <div className="inline-flex p-1 rounded-xl bg-[#EAF1EF] border border-[#CAD8D4]">
               {([
                 { id: 'month', label: 'Month', icon: Grid },
                 { id: 'week', label: 'Week', icon: Clock },
@@ -422,7 +395,7 @@ export default function SmartCalendarPage() {
                     onClick={() => setView(t.id)}
                     className={clsx(
                       'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer',
-                      view === t.id ? 'bg-[#0E4D5C] text-white' : 'text-[#3B5259]'
+                      view === t.id ? 'bg-[#0E4D5C] text-white' : 'text-[#496168]'
                     )}
                   >
                     <Icon className="w-3.5 h-3.5" /> {t.label}
@@ -436,18 +409,18 @@ export default function SmartCalendarPage() {
                 type="button"
                 aria-label="Previous period"
                 onClick={() => setCursor(new Date(cursor.getFullYear(), cursor.getMonth() - 1, 1))}
-                className="p-2 rounded-lg border border-[#D5E0DE] hover:bg-[#EDF3F2] cursor-pointer"
+                className="p-2 rounded-lg border border-[#CAD8D4] hover:bg-[#EAF1EF] cursor-pointer"
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
-              <span className="text-sm font-bold text-[#0D2026] min-w-[130px] text-center">
+              <span className="text-sm font-bold text-[#172D32] min-w-[130px] text-center">
                 {cursor.toLocaleString('default', { month: 'long', year: 'numeric' })}
               </span>
               <button
                 type="button"
                 aria-label="Next period"
                 onClick={() => setCursor(new Date(cursor.getFullYear(), cursor.getMonth() + 1, 1))}
-                className="p-2 rounded-lg border border-[#D5E0DE] hover:bg-[#EDF3F2] cursor-pointer"
+                className="p-2 rounded-lg border border-[#CAD8D4] hover:bg-[#EAF1EF] cursor-pointer"
               >
                 <ChevronRight className="w-4 h-4" />
               </button>
@@ -473,12 +446,12 @@ export default function SmartCalendarPage() {
       {/* Calendar Views */}
       {view === 'month' && (
         <DSCard className="overflow-hidden">
-          <div className="grid grid-cols-7 bg-[#EDF3F2] border-b border-[#D5E0DE] text-[11px] font-bold uppercase text-[#3B5259] text-center">
+          <div className="grid grid-cols-7 bg-[#EAF1EF] border-b border-[#CAD8D4] text-[11px] font-bold uppercase text-[#496168] text-center">
             {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => (
               <div key={d} className="py-2.5">{d}</div>
             ))}
           </div>
-          <div className="grid grid-cols-7 divide-x divide-y divide-[#E3ECEB]">
+          <div className="grid grid-cols-7 divide-x divide-y divide-[#DCE7E4]">
             {monthDays.map((cell) => {
               const items = cell.date ? eventsByDay(cell.key) : [];
               const isToday = cell.key === new Date().toISOString().slice(0, 10);
@@ -487,7 +460,7 @@ export default function SmartCalendarPage() {
                   key={cell.key}
                   className={clsx(
                     'min-h-[92px] sm:min-h-[112px] p-1.5 sm:p-2 text-xs',
-                    !cell.date ? 'bg-[#F7F9F7]' : 'bg-white hover:bg-[#F7F9F7]/60'
+                    !cell.date ? 'bg-[#F3F6F5]' : 'bg-white hover:bg-[#F3F6F5]/60'
                   )}
                 >
                   {cell.date && (
@@ -496,7 +469,7 @@ export default function SmartCalendarPage() {
                         <span
                           className={clsx(
                             'w-6 h-6 rounded-full flex items-center justify-center text-xs font-semibold tabular-nums',
-                            isToday ? 'bg-[#0E4D5C] text-white' : 'text-[#3B5259]'
+                            isToday ? 'bg-[#0E4D5C] text-white' : 'text-[#496168]'
                           )}
                         >
                           {cell.date.getDate()}
@@ -546,12 +519,12 @@ export default function SmartCalendarPage() {
             const items = eventsByDay(key);
             return (
               <DSCard key={key} className="p-3 min-h-[180px] flex flex-col">
-                <div className="flex items-center justify-between pb-2 mb-2 border-b border-[#E3ECEB]">
+                <div className="flex items-center justify-between pb-2 mb-2 border-b border-[#DCE7E4]">
                   <div>
                     <span className="text-[10px] uppercase font-bold text-[#536B72] block">
                       {dt.toLocaleDateString('default', { weekday: 'short' })}
                     </span>
-                    <span className="text-base font-bold text-[#0D2026] tabular-nums">{dt.getDate()}</span>
+                    <span className="text-base font-bold text-[#172D32] tabular-nums">{dt.getDate()}</span>
                   </div>
                   <button type="button" onClick={() => openCreate(key)} className="p-1 rounded hover:bg-[#E6F1F3] cursor-pointer">
                     <Plus className="w-4 h-4 text-[#0E4D5C]" />
@@ -562,7 +535,7 @@ export default function SmartCalendarPage() {
                     <p className="text-[11px] text-[#536B72] italic">No tasks</p>
                   ) : (
                     items.map((ev) => (
-                      <div key={ev.id} onClick={() => openEdit(ev)} className="p-2 rounded-lg bg-[#F7F9F7] border border-[#D5E0DE] cursor-pointer text-xs">
+                      <div key={ev.id} onClick={() => openEdit(ev)} className="p-2 rounded-lg bg-[#F3F6F5] border border-[#CAD8D4] cursor-pointer text-xs">
                         <p className={clsx('font-semibold', ev.status === 'completed' && 'line-through text-[#536B72]')}>{ev.title}</p>
                         <p className="text-[10px] text-[#536B72] capitalize mt-0.5">{ev.activityType.replace('_', ' ')}</p>
                       </div>
@@ -578,7 +551,7 @@ export default function SmartCalendarPage() {
       {view === 'agenda' && (
         <DSCard>
           <DSCardHeader>
-            <h2 className="text-base font-bold text-[#0D2026]">Agenda ({events.length})</h2>
+            <h2 className="text-base font-bold text-[#172D32]">Agenda ({events.length})</h2>
           </DSCardHeader>
           <DSCardContent>
             {loading ? (
@@ -591,7 +564,7 @@ export default function SmartCalendarPage() {
                 action={<DSButton size="sm" onClick={() => openCreate()}>Create First Task</DSButton>}
               />
             ) : (
-              <ul className="divide-y divide-[#E3ECEB]">
+              <ul className="divide-y divide-[#DCE7E4]">
                 {events.map((ev) => (
                   <li key={ev.id} className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div className="flex items-start gap-3">
@@ -601,14 +574,14 @@ export default function SmartCalendarPage() {
                         aria-label={`Toggle ${ev.title}`}
                         className={clsx(
                           'mt-0.5 w-5 h-5 rounded-md border flex items-center justify-center shrink-0 cursor-pointer',
-                          ev.status === 'completed' ? 'bg-[#0E4D5C] border-[#0E4D5C] text-white' : 'border-[#B7C8C5]'
+                          ev.status === 'completed' ? 'bg-[#0E4D5C] border-[#0E4D5C] text-white' : 'border-[#9CB3AD]'
                         )}
                       >
                         {ev.status === 'completed' && <CheckCircle2 className="w-3.5 h-3.5" />}
                       </button>
                       <div>
                         <div className="flex items-center gap-2 flex-wrap">
-                          <span className={clsx('text-sm font-semibold text-[#0D2026]', ev.status === 'completed' && 'line-through text-[#536B72]')}>
+                          <span className={clsx('text-sm font-semibold text-[#172D32]', ev.status === 'completed' && 'line-through text-[#536B72]')}>
                             {ev.title}
                           </span>
                           <Badge tone="neutral">{ev.activityType.replace('_', ' ')}</Badge>
@@ -709,11 +682,11 @@ export default function SmartCalendarPage() {
             </div>
             <div className="space-y-3">
               {suggestion.phases?.map((phase, idx) => (
-                <div key={idx} className="p-4 rounded-xl border border-[#D5E0DE] bg-[#F7F9F7]">
+                <div key={idx} className="p-4 rounded-xl border border-[#CAD8D4] bg-[#F3F6F5]">
                   <div className="flex items-start justify-between gap-3">
                     <div>
                       <Badge tone="info">Suggested Phase</Badge>
-                      <h3 className="text-sm font-bold text-[#0D2026] mt-1">{phase.phaseName}</h3>
+                      <h3 className="text-sm font-bold text-[#172D32] mt-1">{phase.phaseName}</h3>
                       <p className="text-xs text-[#536B72]">{phase.timeframe}</p>
                     </div>
                     <DSButton
@@ -733,7 +706,7 @@ export default function SmartCalendarPage() {
                       Review & Save
                     </DSButton>
                   </div>
-                  <p className="text-xs text-[#3B5259] mt-2">{phase.description}</p>
+                  <p className="text-xs text-[#496168] mt-2">{phase.description}</p>
                 </div>
               ))}
             </div>

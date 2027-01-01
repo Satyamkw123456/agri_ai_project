@@ -18,7 +18,7 @@ import {
 import { apiService } from '@/services/apiService';
 import { offlineService } from '@/services/offlineService';
 import { resolveMediaUrl } from '@/lib/api';
-import { compressImageFile, isNativePlatform, nativeCamera } from '@/lib/native/platform';
+import { compressImageFile } from '@/lib/browserUtils';
 import { useAppSelector } from '@/store/hooks';
 import { useFarmerContext } from '@/components/dashboard/FarmerContext';
 import { VoiceInput, SpeakButton } from '@/components/ui/VoiceInput';
@@ -101,34 +101,9 @@ export default function DiseaseDetectPage() {
     setPreview(URL.createObjectURL(optimized));
   };
 
-  const handleNativePick = async (source: 'camera' | 'photos') => {
-    if (!isNativePlatform()) {
-      if (source === 'camera') cameraRef.current?.click();
-      else fileRef.current?.click();
-      return;
-    }
-    const res = await nativeCamera.captureOrPick(source);
-    if (res.cancelled) return;
-    if (res.denied) {
-      setError(
-        source === 'camera'
-          ? 'Camera permission denied. Enable camera access in Android Settings or upload from Gallery.'
-          : 'Gallery permission denied. Enable photo access in Android Settings.'
-      );
-      return;
-    }
-    if (res.file) {
-      setError(null);
-      setResult(null);
-      setQueuedOffline(false);
-      setFeedbackSent(null);
-      setFile(res.file);
-      setPreview(URL.createObjectURL(res.file));
-      return;
-    }
-    if (res.error) {
-      setError(res.error);
-    }
+  const handleNativePick = (source: 'camera' | 'photos') => {
+    if (source === 'camera') cameraRef.current?.click();
+    else fileRef.current?.click();
   };
 
   const clearSelection = () => {
@@ -229,20 +204,20 @@ export default function DiseaseDetectPage() {
           <DSCardContent>
             <form onSubmit={handleAnalyze} className="space-y-4">
               {/* Dropzone */}
-              <div className="border-2 border-dashed border-[#BDD8DC] bg-[#F7F9F7] rounded-2xl p-5 text-center">
+              <div className="border-2 border-dashed border-[#BDD8DC] bg-[#F3F6F5] rounded-2xl p-5 text-center">
                 {preview ? (
                   <div className="relative">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={preview}
                       alt="Selected crop leaf preview"
-                      className="w-full h-56 object-cover rounded-xl border border-[#D5E0DE]"
+                      className="w-full h-56 object-cover rounded-xl border border-[#CAD8D4]"
                     />
                     <button
                       type="button"
                       onClick={clearSelection}
                       aria-label="Remove selected image"
-                      className="absolute top-2 right-2 p-1.5 rounded-full bg-[#0D2026]/80 text-white hover:bg-[#B42318] cursor-pointer"
+                      className="absolute top-2 right-2 p-1.5 rounded-full bg-[#172D32]/80 text-white hover:bg-[#B42318] cursor-pointer"
                     >
                       <X className="w-4 h-4" />
                     </button>
@@ -253,7 +228,7 @@ export default function DiseaseDetectPage() {
                     <div className="w-12 h-12 rounded-2xl bg-[#E6F1F3] text-[#0E4D5C] flex items-center justify-center mx-auto mb-3">
                       <Camera className="w-6 h-6" />
                     </div>
-                    <p className="text-sm font-semibold text-[#0D2026]">Choose a clear daylight leaf photo</p>
+                    <p className="text-sm font-semibold text-[#172D32]">Choose a clear daylight leaf photo</p>
                     <p className="text-xs text-[#536B72] mt-1">JPEG, PNG, or WebP · Max 10 MB</p>
                     <div className="flex items-center justify-center gap-2.5 mt-4 flex-wrap">
                       <input
@@ -349,7 +324,7 @@ export default function DiseaseDetectPage() {
             {submitting ? (
               <div className="flex-1 flex flex-col items-center justify-center py-16 text-center">
                 <Loader2 className="w-10 h-10 text-[#0E4D5C] animate-spin mb-4" />
-                <h2 className="text-lg font-bold text-[#0D2026]">Uploading & Screening Image...</h2>
+                <h2 className="text-lg font-bold text-[#172D32]">Uploading & Screening Image...</h2>
                 <p className="text-sm text-[#536B72] mt-1 max-w-sm">
                   Validating file format, persisting scan record, and querying the configured vision model.
                 </p>
@@ -357,21 +332,21 @@ export default function DiseaseDetectPage() {
             ) : !result ? (
               <div className="flex-1 flex flex-col items-center justify-center py-16 text-center text-[#536B72]">
                 <Camera className="w-12 h-12 text-[#BDD8DC] mb-3" />
-                <h2 className="text-base font-bold text-[#0D2026]">Ready for screening</h2>
+                <h2 className="text-base font-bold text-[#172D32]">Ready for screening</h2>
                 <p className="text-sm mt-1 max-w-md">
                   Upload a leaf photo and click <strong>Run Screening Analysis</strong>. Real results from the backend vision service will appear here with safety notes and next steps.
                 </p>
               </div>
             ) : (
               <div className="space-y-5">
-                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 pb-4 border-b border-[#E3ECEB]">
+                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 pb-4 border-b border-[#DCE7E4]">
                   <div className="flex items-start gap-4">
                     {result.imageUrl && (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
                         src={resolveMediaUrl(result.imageUrl)}
                         alt={result.cropType}
-                        className="w-20 h-20 rounded-xl object-cover border border-[#D5E0DE] shrink-0"
+                        className="w-20 h-20 rounded-xl object-cover border border-[#CAD8D4] shrink-0"
                       />
                     )}
                     <div>
@@ -381,7 +356,7 @@ export default function DiseaseDetectPage() {
                           {result.severity || 'Unknown'} Severity
                         </Badge>
                       </div>
-                      <h2 className="text-xl font-extrabold text-[#0D2026]">{result.disease}</h2>
+                      <h2 className="text-xl font-extrabold text-[#172D32]">{result.disease}</h2>
                       <p className="text-xs text-[#536B72] mt-0.5">
                         Crop: <strong>{result.cropType}</strong>
                         {result.provider && ` · Provider: ${result.provider}`}
@@ -394,12 +369,12 @@ export default function DiseaseDetectPage() {
 
                 {/* Model Confidence (shown ONLY when genuinely returned) */}
                 {result.confidence !== null && result.confidence !== undefined ? (
-                  <div className="p-4 rounded-xl bg-[#F7F9F7] border border-[#D5E0DE]">
+                  <div className="p-4 rounded-xl bg-[#F3F6F5] border border-[#CAD8D4]">
                     <div className="flex justify-between text-xs font-semibold mb-1.5">
-                      <span className="text-[#3B5259]">Reported Model Confidence (not measured accuracy)</span>
+                      <span className="text-[#496168]">Reported Model Confidence (not measured accuracy)</span>
                       <span className="text-[#0E4D5C] tabular-nums">{result.confidence}%</span>
                     </div>
-                    <div className="w-full h-2.5 rounded-full bg-[#D5E0DE] overflow-hidden">
+                    <div className="w-full h-2.5 rounded-full bg-[#CAD8D4] overflow-hidden">
                       <div className="h-full bg-[#237A3B] rounded-full" style={{ width: `${Math.min(100, Math.max(0, result.confidence))}%` }} />
                     </div>
                   </div>
@@ -410,7 +385,7 @@ export default function DiseaseDetectPage() {
                 {result.description && (
                   <div>
                     <h3 className="text-xs font-bold uppercase tracking-wider text-[#536B72] mb-1">Observed Summary</h3>
-                    <p className="text-sm text-[#0D2026] leading-relaxed">{result.description}</p>
+                    <p className="text-sm text-[#172D32] leading-relaxed">{result.description}</p>
                   </div>
                 )}
 
@@ -418,22 +393,22 @@ export default function DiseaseDetectPage() {
                 <div className="grid sm:grid-cols-2 gap-4">
                   <div className="p-4 rounded-xl bg-[#E6F1F3] border border-[#BDD8DC]">
                     <h3 className="text-xs font-bold uppercase tracking-wider text-[#0E4D5C] mb-1.5">Organic / Cultural Option</h3>
-                    <p className="text-sm text-[#0D2026] leading-relaxed">
+                    <p className="text-sm text-[#172D32] leading-relaxed">
                       {result.treatment?.organic || 'No specific organic recommendation returned. Inspect field and isolate affected foliage.'}
                     </p>
                   </div>
                   <div className="p-4 rounded-xl bg-[#FDF0E5] border border-[#F0C9AA]">
                     <h3 className="text-xs font-bold uppercase tracking-wider text-[#9A4D16] mb-1.5">Chemical Option (Verify Label & KVK)</h3>
-                    <p className="text-sm text-[#0D2026] leading-relaxed">
+                    <p className="text-sm text-[#172D32] leading-relaxed">
                       {result.treatment?.chemical || 'Consult a qualified agronomist before choosing chemical controls.'}
                     </p>
                   </div>
                 </div>
 
                 {result.treatment?.preventive && (
-                  <div className="p-4 rounded-xl bg-white border border-[#D5E0DE]">
-                    <h3 className="text-xs font-bold uppercase tracking-wider text-[#3B5259] mb-1.5">Preventive Next Steps</h3>
-                    <p className="text-sm text-[#3B5259] leading-relaxed">{result.treatment.preventive}</p>
+                  <div className="p-4 rounded-xl bg-white border border-[#CAD8D4]">
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-[#496168] mb-1.5">Preventive Next Steps</h3>
+                    <p className="text-sm text-[#496168] leading-relaxed">{result.treatment.preventive}</p>
                   </div>
                 )}
 
@@ -445,7 +420,7 @@ export default function DiseaseDetectPage() {
                 </div>
 
                 {/* Feedback & actions */}
-                <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#E3ECEB]">
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#DCE7E4]">
                   <div className="flex items-center gap-2">
                     <span className="text-xs text-[#536B72]">Helpful?</span>
                     <DSButton

@@ -8,7 +8,7 @@ import { useAppSelector, useAppDispatch } from '@/store/hooks';
 import { updateProfile, logoutUser } from '@/store/authSlice';
 import { useFarmerContext } from '@/components/dashboard/FarmerContext';
 import { apiService } from '@/services/apiService';
-import { nativeFiles, nativePrefs } from '@/lib/native/platform';
+import { downloadBlob } from '@/lib/browserUtils';
 import {
   PageHeader,
   DSCard,
@@ -143,7 +143,9 @@ export default function SettingsPage() {
     setSaving(false);
     if (updateProfile.fulfilled.match(res)) {
       i18n.changeLanguage(form.language);
-      void nativePrefs.set('agro_lang', form.language);
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('agro_lang', form.language);
+      }
       document.documentElement.lang = form.language;
       notify('Settings saved successfully.', 'success');
     } else {
@@ -169,7 +171,7 @@ export default function SettingsPage() {
   const handleExport = async () => {
     try {
       const { blob, filename } = await apiService.exportMyData();
-      const ok = await nativeFiles.saveAndShareBlob(blob, filename);
+      const ok = downloadBlob(blob, filename);
       notify(ok ? 'Your personal data export is ready.' : 'Could not save export file.', ok ? 'success' : 'error');
     } catch {
       notify('Could not export your data right now.', 'error');
@@ -198,7 +200,7 @@ export default function SettingsPage() {
 
       <form onSubmit={handleSave} className="space-y-6">
         <DSCard>
-          <DSCardHeader><h2 className="text-base font-bold text-[#0D2026]">Profile & Region</h2></DSCardHeader>
+          <DSCardHeader><h2 className="text-base font-bold text-[#172D32]">Profile & Region</h2></DSCardHeader>
           <DSCardContent className="grid sm:grid-cols-2 gap-4">
             <div><Label htmlFor="st-phone">Phone (login ID)</Label><Input id="st-phone" value={user?.phone || ''} disabled /></div>
             <div><Label htmlFor="st-name">Full Name</Label><Input id="st-name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></div>
@@ -219,7 +221,7 @@ export default function SettingsPage() {
         </DSCard>
 
         <DSCard>
-          <DSCardHeader><h2 className="text-base font-bold text-[#0D2026]">Farming Preferences</h2></DSCardHeader>
+          <DSCardHeader><h2 className="text-base font-bold text-[#172D32]">Farming Preferences</h2></DSCardHeader>
           <DSCardContent className="grid sm:grid-cols-2 gap-4">
             <div>
               <Label htmlFor="st-aunit">Area Unit</Label>
@@ -251,7 +253,7 @@ export default function SettingsPage() {
         </DSCard>
 
         <DSCard>
-          <DSCardHeader><h2 className="text-base font-bold text-[#0D2026]">Notifications & Consent</h2></DSCardHeader>
+          <DSCardHeader><h2 className="text-base font-bold text-[#172D32]">Notifications & Consent</h2></DSCardHeader>
           <DSCardContent className="grid sm:grid-cols-2 gap-3 text-sm">
             {[
               { key: 'weatherAlerts', label: 'Weather alerts & rain advisories' },
@@ -261,14 +263,14 @@ export default function SettingsPage() {
               { key: 'consentAnalytics', label: 'Allow anonymized usage analytics' },
               { key: 'consentDataRetention', label: 'Retain scan history for trends' },
             ].map((item) => (
-              <label key={item.key} className="flex items-center gap-3 p-3 rounded-xl bg-[#F7F9F7] border border-[#E3ECEB] cursor-pointer">
+              <label key={item.key} className="flex items-center gap-3 p-3 rounded-xl bg-[#F3F6F5] border border-[#DCE7E4] cursor-pointer">
                 <input
                   type="checkbox"
                   checked={Boolean(form[item.key as keyof typeof form])}
                   onChange={(e) => setForm({ ...form, [item.key]: e.target.checked })}
                   className="w-4 h-4 accent-[#0E4D5C]"
                 />
-                <span className="text-xs font-medium text-[#0D2026]">{item.label}</span>
+                <span className="text-xs font-medium text-[#172D32]">{item.label}</span>
               </label>
             ))}
           </DSCardContent>
@@ -284,7 +286,7 @@ export default function SettingsPage() {
       {/* Password & Sessions */}
       <DSCard>
         <DSCardHeader>
-          <h2 className="text-base font-bold text-[#0D2026] flex items-center gap-2"><Shield className="w-4 h-4 text-[#0E4D5C]" /> Security & Active Sessions</h2>
+          <h2 className="text-base font-bold text-[#172D32] flex items-center gap-2"><Shield className="w-4 h-4 text-[#0E4D5C]" /> Security & Active Sessions</h2>
         </DSCardHeader>
         <DSCardContent className="space-y-6">
           <form onSubmit={handlePasswordChange} className="grid sm:grid-cols-3 gap-3 items-end">
@@ -300,11 +302,11 @@ export default function SettingsPage() {
             {sessions.length === 0 ? (
               <p className="text-xs text-[#536B72]">No session list returned.</p>
             ) : (
-              <ul className="divide-y divide-[#E3ECEB] text-xs">
+              <ul className="divide-y divide-[#DCE7E4] text-xs">
                 {sessions.map((s) => (
                   <li key={s.id} className="py-2.5 flex items-center justify-between gap-2">
                     <div className="min-w-0">
-                      <p className="font-semibold text-[#0D2026] truncate">{s.userAgent || 'Browser session'}</p>
+                      <p className="font-semibold text-[#172D32] truncate">{s.userAgent || 'Browser session'}</p>
                       <p className="text-[#536B72]">{s.ipAddress || 'IP hidden'} · {new Date(s.createdAt).toLocaleString()}</p>
                     </div>
                     <button
@@ -324,7 +326,7 @@ export default function SettingsPage() {
 
       {/* Data Portability & Erasure */}
       <DSCard className="border-[#FECDCA]">
-        <DSCardHeader><h2 className="text-base font-bold text-[#0D2026]">Privacy & Account Data</h2></DSCardHeader>
+        <DSCardHeader><h2 className="text-base font-bold text-[#172D32]">Privacy & Account Data</h2></DSCardHeader>
         <DSCardContent className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <p className="text-xs text-[#496168] max-w-md">
             Download a copy of your profile, farms, scans, tasks, and saved records — or permanently delete your account.{' '}

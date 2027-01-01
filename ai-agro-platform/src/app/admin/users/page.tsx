@@ -111,9 +111,9 @@ export default function AdminUsersPage() {
         description="Server-side paginated directory with least-privilege contact masking, audited suspension, and role assignment."
       />
 
-      <div className="inline-flex p-1 rounded-xl bg-white border border-[#D5E0DE]">
-        <button type="button" onClick={() => setTab('users')} className={`px-4 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${tab === 'users' ? 'bg-[#0E4D5C] text-white' : 'text-[#3B5259]'}`}>Users ({total})</button>
-        <button type="button" onClick={() => setTab('support')} className={`px-4 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${tab === 'support' ? 'bg-[#0E4D5C] text-white' : 'text-[#3B5259]'}`}>Support Requests</button>
+      <div className="inline-flex p-1 rounded-xl bg-white border border-[#CAD8D4]">
+        <button type="button" onClick={() => setTab('users')} className={`px-4 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${tab === 'users' ? 'bg-[#0E4D5C] text-white' : 'text-[#496168]'}`}>Users ({total})</button>
+        <button type="button" onClick={() => setTab('support')} className={`px-4 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${tab === 'support' ? 'bg-[#0E4D5C] text-white' : 'text-[#496168]'}`}>Support Requests</button>
       </div>
 
       {error && <ErrorBanner message={error} onRetry={loadUsers} />}
@@ -145,7 +145,7 @@ export default function AdminUsersPage() {
               <>
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs sm:text-sm">
-                    <thead className="bg-[#EDF3F2] text-[#3B5259] text-xs uppercase">
+                    <thead className="bg-[#EAF1EF] text-[#496168] text-xs uppercase">
                       <tr>
                         <th className="px-4 py-3">Account</th>
                         <th className="px-4 py-3">Region</th>
@@ -155,19 +155,19 @@ export default function AdminUsersPage() {
                         <th className="px-4 py-3 text-right">Actions</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#E3ECEB]">
+                    <tbody className="divide-y divide-[#DCE7E4]">
                       {users.map((u) => (
-                        <tr key={u.id} className="hover:bg-[#F7F9F7]">
+                        <tr key={u.id} className="hover:bg-[#F3F6F5]">
                           <td className="px-4 py-3">
-                            <p className="font-semibold text-[#0D2026]">{u.name || 'Unnamed'}</p>
+                            <p className="font-semibold text-[#172D32]">{u.name || 'Unnamed'}</p>
                             <p className="text-[11px] text-[#536B72]">{u.phone} {u.email ? `· ${u.email}` : ''}</p>
                           </td>
-                          <td className="px-4 py-3 text-xs text-[#3B5259]">{u.state || '—'}</td>
+                          <td className="px-4 py-3 text-xs text-[#496168]">{u.state || '—'}</td>
                           <td className="px-4 py-3 space-x-1">
                             <Badge tone="neutral">{u.role}</Badge>
                             <Badge tone={u.status === 'suspended' ? 'danger' : 'sage'}>{u.status}</Badge>
                           </td>
-                          <td className="px-4 py-3 text-xs text-[#3B5259] tabular-nums">{u._count.farms} farms · {u._count.scans} scans</td>
+                          <td className="px-4 py-3 text-xs text-[#496168] tabular-nums">{u._count.farms} farms · {u._count.scans} scans</td>
                           <td className="px-4 py-3 text-xs text-[#536B72] tabular-nums">{new Date(u.createdAt).toLocaleDateString()}</td>
                           <td className="px-4 py-3 text-right whitespace-nowrap space-x-1">
                             <DSButton size="sm" variant="outline" onClick={() => { setActionUser(u); setActionType('role'); setNewRole(u.role); }}>Role</DSButton>
@@ -193,7 +193,7 @@ export default function AdminUsersPage() {
         <DSCard className="overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs sm:text-sm">
-              <thead className="bg-[#EDF3F2] text-[#3B5259] text-xs uppercase">
+              <thead className="bg-[#EAF1EF] text-[#496168] text-xs uppercase">
                 <tr>
                   <th className="px-4 py-3">Sender</th>
                   <th className="px-4 py-3">Message</th>
@@ -201,11 +201,11 @@ export default function AdminUsersPage() {
                   <th className="px-4 py-3 text-right">Action</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E3ECEB]">
+              <tbody className="divide-y divide-[#DCE7E4]">
                 {support.length === 0 ? <tr><td colSpan={4} className="p-8 text-center text-[#536B72]">No support submissions.</td></tr> : support.map((s) => (
                   <tr key={s.id}>
                     <td className="px-4 py-3"><p className="font-semibold">{s.name}</p><p className="text-[11px] text-[#536B72]">{s.email} · {s.phone}</p></td>
-                    <td className="px-4 py-3 max-w-md text-xs text-[#3B5259]">{s.message}</td>
+                    <td className="px-4 py-3 max-w-md text-xs text-[#496168]">{s.message}</td>
                     <td className="px-4 py-3"><Badge tone={s.status === 'resolved' ? 'sage' : 'amber'}>{s.status}</Badge></td>
                     <td className="px-4 py-3 text-right">
                       {s.status !== 'resolved' && (

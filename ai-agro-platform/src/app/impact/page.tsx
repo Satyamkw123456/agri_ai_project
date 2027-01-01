@@ -40,7 +40,7 @@ export default function ImpactPage() {
   }, []);
 
   return (
-    <div className="bg-[#F7F9F7]">
+    <div className="bg-[#F3F6F5]">
       <section className="container-custom section-padding text-center max-w-4xl">
         <span className="text-xs font-bold uppercase tracking-widest text-[#237A3B]">Evidence-First Approach</span>
         <h1 className="heading-h1 mt-3">Transparent Impact & Measurement</h1>
@@ -59,16 +59,16 @@ export default function ImpactPage() {
         ) : sourceLive ? (
           <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-5">
             {stats.map((s) => (
-              <div key={s.label} className="bg-white border border-[#D5E0DE] rounded-2xl p-6 text-center shadow-xs">
+              <div key={s.label} className="bg-white border border-[#CAD8D4] rounded-2xl p-6 text-center shadow-xs">
                 <div className="text-3xl font-extrabold text-[#0E4D5C] tabular-nums">{s.value}</div>
                 <div className="text-xs font-bold uppercase tracking-wider text-[#237A3B] mt-1">{s.unit}</div>
-                <p className="text-sm text-[#3B5259] mt-2">{s.label}</p>
+                <p className="text-sm text-[#496168] mt-2">{s.label}</p>
               </div>
             ))}
           </div>
         ) : (
-          <div className="bg-white border border-dashed border-[#B7C8C5] rounded-2xl p-8 text-center">
-            <p className="text-sm font-semibold text-[#0D2026]">Live metrics are currently unavailable.</p>
+          <div className="bg-white border border-dashed border-[#9CB3AD] rounded-2xl p-8 text-center">
+            <p className="text-sm font-semibold text-[#172D32]">Live metrics are currently unavailable.</p>
             <p className="text-xs text-[#536B72] mt-1">
               Rather than displaying fabricated fallback statistics, connect to the live service to view verified platform metrics.
             </p>
@@ -76,7 +76,7 @@ export default function ImpactPage() {
         )}
       </section>
 
-      <section className="bg-[#EDF3F2] border-y border-[#D5E0DE] section-padding">
+      <section className="bg-[#EAF1EF] border-y border-[#CAD8D4] section-padding">
         <div className="container-custom">
           <h2 className="heading-h2 text-center mb-10">How We Measure Success Honestly</h2>
           <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
@@ -104,12 +104,12 @@ export default function ImpactPage() {
             ].map((p) => {
               const Icon = p.icon;
               return (
-                <div key={p.title} className="bg-white border border-[#D5E0DE] rounded-2xl p-6">
+                <div key={p.title} className="bg-white border border-[#CAD8D4] rounded-2xl p-6">
                   <div className="w-10 h-10 rounded-xl bg-[#E6F1F3] text-[#0E4D5C] flex items-center justify-center mb-4">
                     <Icon className="w-5 h-5" />
                   </div>
-                  <h3 className="font-bold text-base text-[#0D2026] mb-2">{p.title}</h3>
-                  <p className="text-sm text-[#3B5259] leading-relaxed">{p.desc}</p>
+                  <h3 className="font-bold text-base text-[#172D32] mb-2">{p.title}</h3>
+                  <p className="text-sm text-[#496168] leading-relaxed">{p.desc}</p>
                 </div>
               );
             })}

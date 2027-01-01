@@ -87,7 +87,7 @@ export default function AdminAlertsPage() {
         {loading ? <TableSkeleton rows={4} cols={6} /> : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs sm:text-sm">
-              <thead className="bg-[#EDF3F2] uppercase text-xs text-[#3B5259]">
+              <thead className="bg-[#EAF1EF] uppercase text-xs text-[#496168]">
                 <tr>
                   <th className="px-4 py-3">Alert</th>
                   <th className="px-4 py-3">Source Type</th>
@@ -97,7 +97,7 @@ export default function AdminAlertsPage() {
                   <th className="px-4 py-3 text-right">Workflow</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E3ECEB]">
+              <tbody className="divide-y divide-[#DCE7E4]">
                 {alerts.length === 0 ? <tr><td colSpan={6} className="p-8 text-center text-[#536B72]">No alerts created yet.</td></tr> : alerts.map((a) => (
                   <tr key={a.id}>
                     <td className="px-4 py-3 max-w-xs"><p className="font-semibold">{a.title}</p><p className="text-[11px] text-[#536B72] line-clamp-2">{a.description}</p></td>

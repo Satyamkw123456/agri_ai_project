@@ -169,8 +169,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   if (!mounted || !isAuthenticated) {
     return (
-      <div className="min-h-screen bg-[#F7F9F7] flex items-center justify-center">
-        <div className="flex items-center gap-2 text-sm font-medium text-[#3B5259]">
+      <div className="min-h-screen bg-[#F3F6F5] flex items-center justify-center">
+        <div className="flex items-center gap-2 text-sm font-medium text-[#496168]">
           <Loader2 className="w-5 h-5 animate-spin text-[#0E4D5C]" /> Loading workspace...
         </div>
       </div>
@@ -181,7 +181,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   return (
     <FarmerProvider>
-      <div className="min-h-screen bg-[#F7F9F7] flex">
+      <div className="min-h-screen bg-[#F3F6F5] flex">
         <Sidebar />
         <div className="flex-1 lg:pl-64 flex flex-col min-w-0 min-h-screen">
           <DashboardTopBar />

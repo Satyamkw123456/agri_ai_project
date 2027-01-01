@@ -96,7 +96,7 @@ export function DSCardHeader({
   children,
 }: React.HTMLAttributes<HTMLDivElement>) {
   return (
-    <div className={clsx('px-5 py-4 border-b border-[#E3ECEB] flex items-center justify-between gap-3', className)}>
+    <div className={clsx('px-5 py-4 border-b border-[#DCE7E4] flex items-center justify-between gap-3', className)}>
       {children}
     </div>
   );
@@ -120,7 +120,7 @@ const BADGE_TONES: Record<BadgeTone, string> = {
   amber: 'bg-[#FBF3DE] text-[#80560A] border-[#EED59B]',
   terracotta: 'bg-[#FDF0E5] text-[#9A4D16] border-[#F0C9AA]',
   danger: 'bg-[#FEF3F2] text-[#B42318] border-[#FECDCA]',
-  neutral: 'bg-[#EDF3F2] text-[#3B5259] border-[#D5E0DE]',
+  neutral: 'bg-[#EAF1EF] text-[#496168] border-[#CAD8D4]',
   info: 'bg-[#EBF5FB] text-[#1D74A8] border-[#B8DAF0]',
 };
 
@@ -173,7 +173,7 @@ export function Label({
   children: React.ReactNode;
 }) {
   return (
-    <label htmlFor={htmlFor} className={clsx('block text-xs font-semibold text-[#3B5259] mb-1.5', className)}>
+    <label htmlFor={htmlFor} className={clsx('block text-xs font-semibold text-[#496168] mb-1.5', className)}>
       {children}
       {required && <span className="text-[#B42318] ml-0.5">*</span>}
     </label>
@@ -201,9 +201,9 @@ export const Textarea = React.forwardRef<HTMLTextAreaElement, React.TextareaHTML
     <textarea
       ref={ref}
       className={clsx(
-        'w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#B7C8C5] text-sm text-[#0D2026] placeholder:text-[#647C82]',
+        'w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#9CB3AD] text-sm text-[#172D32] placeholder:text-[#647C82]',
         'focus:outline-none focus:border-[#237A3B] focus:ring-2 focus:ring-[#237A3B]/20 transition-colors',
-        'disabled:bg-[#EDF3F2] disabled:text-[#536B72]',
+        'disabled:bg-[#EAF1EF] disabled:text-[#536B72]',
         className
       )}
       {...props}
@@ -507,7 +507,7 @@ export function StatCard({
         {icon && <div className={clsx('w-9 h-9 rounded-xl flex items-center justify-center shrink-0', iconBg)}>{icon}</div>}
       </div>
       <div>
-        <div className="text-2xl sm:text-3xl font-bold tracking-tight text-[#0D2026] tabular-nums">{value}</div>
+        <div className="text-2xl sm:text-3xl font-bold tracking-tight text-[#172D32] tabular-nums">{value}</div>
         {sublabel && <p className="text-xs text-[#536B72] mt-1">{sublabel}</p>}
       </div>
     </DSCard>
@@ -547,8 +547,8 @@ export function PageHeader({
             ))}
           </nav>
         )}
-        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#0D2026]">{title}</h1>
-        {description && <p className="text-sm text-[#3B5259] mt-1 max-w-3xl">{description}</p>}
+        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#172D32]">{title}</h1>
+        {description && <p className="text-sm text-[#496168] mt-1 max-w-3xl">{description}</p>}
       </div>
       {actions && <div className="flex items-center gap-2 flex-wrap shrink-0">{actions}</div>}
     </div>
@@ -570,12 +570,12 @@ export function EmptyState({
   action?: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center justify-center text-center py-12 px-6 rounded-2xl border border-dashed border-[#B7C8C5] bg-[#F7F9F7]/60">
+    <div className="flex flex-col items-center justify-center text-center py-12 px-6 rounded-2xl border border-dashed border-[#9CB3AD] bg-[#F3F6F5]/60">
       <div className="w-12 h-12 rounded-2xl bg-[#E6F1F3] text-[#0E4D5C] flex items-center justify-center mb-4">
         {icon}
       </div>
-      <h3 className="text-base font-bold text-[#0D2026] mb-1">{title}</h3>
-      <p className="text-sm text-[#3B5259] max-w-md mb-5">{description}</p>
+      <h3 className="text-base font-bold text-[#172D32] mb-1">{title}</h3>
+      <p className="text-sm text-[#496168] max-w-md mb-5">{description}</p>
       {action}
     </div>
   );
@@ -668,9 +668,9 @@ export function Pagination({
 }) {
   if (pages <= 1 && !total) return null;
   return (
-    <div className="flex items-center justify-between gap-4 px-5 py-3 border-t border-[#E3ECEB] text-xs text-[#3B5259]">
+    <div className="flex items-center justify-between gap-4 px-5 py-3 border-t border-[#DCE7E4] text-xs text-[#496168]">
       <span className="tabular-nums">
-        Page <strong className="text-[#0D2026]">{page}</strong> of <strong className="text-[#0D2026]">{Math.max(1, pages)}</strong>
+        Page <strong className="text-[#172D32]">{page}</strong> of <strong className="text-[#172D32]">{Math.max(1, pages)}</strong>
         {typeof total === 'number' && ` · ${total.toLocaleString()} records`}
       </span>
       <div className="flex items-center gap-2">
@@ -725,17 +725,17 @@ export function Modal({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className={clsx('w-full bg-white rounded-2xl border border-[#D5E0DE] shadow-2xl max-h-[90vh] flex flex-col overflow-hidden', maxW)}>
-        <div className="px-6 py-4 border-b border-[#E3ECEB] flex items-start justify-between gap-4 shrink-0">
+      <div className={clsx('w-full bg-white rounded-2xl border border-[#CAD8D4] shadow-2xl max-h-[90vh] flex flex-col overflow-hidden', maxW)}>
+        <div className="px-6 py-4 border-b border-[#DCE7E4] flex items-start justify-between gap-4 shrink-0">
           <div>
-            <h2 className="text-lg font-bold text-[#0D2026]">{title}</h2>
+            <h2 className="text-lg font-bold text-[#172D32]">{title}</h2>
             {description && <p className="text-xs text-[#536B72] mt-0.5">{description}</p>}
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close dialog"
-            className="p-1.5 rounded-lg text-[#536B72] hover:bg-[#EDF3F2] hover:text-[#0D2026] cursor-pointer"
+            className="p-1.5 rounded-lg text-[#536B72] hover:bg-[#EAF1EF] hover:text-[#172D32] cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -767,7 +767,7 @@ export function ConfirmDialog({
 }) {
   return (
     <Modal open={open} onClose={onClose} title={title} size="sm">
-      <p className="text-sm text-[#3B5259] leading-relaxed mb-6">{description}</p>
+      <p className="text-sm text-[#496168] leading-relaxed mb-6">{description}</p>
       <div className="flex items-center justify-end gap-2">
         <DSButton variant="outline" onClick={onClose} disabled={loading}>
           Cancel

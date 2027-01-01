@@ -15,18 +15,7 @@
 
 # next.js
 /.next/
-/# Capacitor & mobile staging
-.mobile-stage/
-.mobile-build-backup/
-out/
-android/app/build/
-android/build/
-android/.gradle/
-android/local.properties
-*.jks
-*.keystore
-*.aab
-*.apk
+/out/
 
 # production
 /build

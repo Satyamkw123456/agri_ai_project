@@ -58,7 +58,7 @@ export default function RegisterPage() {
       })
     );
     if (registerWithPassword.fulfilled.match(res)) {
-      router.replace('/onboarding?step=4');
+      router.replace('/dashboard');
     }
   };
 
@@ -99,21 +99,21 @@ export default function RegisterPage() {
 
   return (
     <div className="min-h-[calc(100vh-72px)] flex items-center justify-center py-12 px-4 surface-grid-bg">
-      <div className="w-full max-w-lg bg-white border border-[#D5E0DE] rounded-3xl p-7 sm:p-9 shadow-[0_12px_36px_-18px_rgba(14,77,92,0.18)]">
+      <div className="w-full max-w-lg bg-white border border-[#CAD8D4] rounded-3xl p-7 sm:p-9 shadow-[0_12px_36px_-18px_rgba(14,77,92,0.18)]">
         <div className="flex flex-col items-center text-center mb-5">
           <SatyamLogo variant="stacked" size={104} href="/" priority className="mb-3" />
-          <h1 className="text-xl font-extrabold text-[#0D2026]">Create Farmer Account</h1>
+          <h1 className="text-xl font-extrabold text-[#172D32]">Create Farmer Account</h1>
           <p className="text-xs text-[#536B72] mt-1">Public sign-ups are created as standard farmer accounts.</p>
         </div>
 
-        <div role="tablist" className="grid grid-cols-2 p-1 rounded-xl bg-[#EDF3F2] border border-[#D5E0DE] mb-6">
+        <div role="tablist" className="grid grid-cols-2 p-1 rounded-xl bg-[#EAF1EF] border border-[#CAD8D4] mb-6">
           <button
             type="button"
             role="tab"
             aria-selected={mode === 'password'}
             onClick={() => { setMode('password'); dispatch(clearError()); dispatch(resetOtp()); }}
             className={`py-2 rounded-lg text-xs font-bold cursor-pointer ${
-              mode === 'password' ? 'bg-[#0E4D5C] text-white' : 'text-[#3B5259]'
+              mode === 'password' ? 'bg-[#0E4D5C] text-white' : 'text-[#496168]'
             }`}
           >
             Email & Password
@@ -124,7 +124,7 @@ export default function RegisterPage() {
             aria-selected={mode === 'otp'}
             onClick={() => { setMode('otp'); dispatch(clearError()); dispatch(resetOtp()); }}
             className={`py-2 rounded-lg text-xs font-bold cursor-pointer ${
-              mode === 'otp' ? 'bg-[#0E4D5C] text-white' : 'text-[#3B5259]'
+              mode === 'otp' ? 'bg-[#0E4D5C] text-white' : 'text-[#496168]'
             }`}
           >
             Mobile OTP Only
@@ -218,8 +218,8 @@ export default function RegisterPage() {
             </div>
             <div>
               <Label htmlFor="otp-phone" required>Mobile Number</Label>
-              <div className="flex rounded-xl border border-[#B7C8C5] overflow-hidden">
-                <span className="px-3.5 flex items-center bg-[#EDF3F2] border-r border-[#B7C8C5] text-sm font-semibold text-[#3B5259]">
+              <div className="flex rounded-xl border border-[#9CB3AD] overflow-hidden">
+                <span className="px-3.5 flex items-center bg-[#EAF1EF] border-r border-[#9CB3AD] text-sm font-semibold text-[#496168]">
                   +91
                 </span>
                 <input
@@ -256,7 +256,7 @@ export default function RegisterPage() {
               <div className="w-12 h-12 rounded-2xl bg-[#E6F1F3] text-[#0E4D5C] flex items-center justify-center mx-auto mb-3">
                 <ShieldCheck className="w-6 h-6" />
               </div>
-              <p className="text-sm text-[#3B5259]">
+              <p className="text-sm text-[#496168]">
                 Enter the 6-digit code sent to <strong>+91 {phone}</strong>
               </p>
             </div>
@@ -276,7 +276,7 @@ export default function RegisterPage() {
                   aria-label={`OTP digit ${i + 1}`}
                   value={digit}
                   onChange={(e) => handleOtpChange(i, e.target.value)}
-                  className="h-12 text-center text-lg font-bold rounded-xl border border-[#B7C8C5] focus:outline-none focus:border-[#237A3B]"
+                  className="h-12 text-center text-lg font-bold rounded-xl border border-[#9CB3AD] focus:outline-none focus:border-[#237A3B]"
                 />
               ))}
             </div>
@@ -286,7 +286,7 @@ export default function RegisterPage() {
             <button
               type="button"
               onClick={() => { dispatch(resetOtp()); setOtp(['', '', '', '', '', '']); }}
-              className="flex items-center gap-1.5 text-xs font-semibold text-[#3B5259] mx-auto cursor-pointer"
+              className="flex items-center gap-1.5 text-xs font-semibold text-[#496168] mx-auto cursor-pointer"
             >
               <ArrowLeft className="w-3.5 h-3.5" /> Change phone number
             </button>
@@ -300,7 +300,7 @@ export default function RegisterPage() {
           <Link href="/privacy" className="text-[#0E4D5C] underline font-semibold">Privacy Policy</Link>.
         </p>
 
-        <p className="text-center text-xs text-[#536B72] mt-4 pt-4 border-t border-[#E3ECEB]">
+        <p className="text-center text-xs text-[#536B72] mt-4 pt-4 border-t border-[#DCE7E4]">
           Already have an account?{' '}
           <Link href="/login" className="text-[#0E4D5C] font-bold hover:underline">
             Sign In

@@ -6,12 +6,11 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useTranslation } from 'react-i18next';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
-import { sendOtp, verifyOtp, loginWithPassword, logoutUser, clearError, resetOtp } from '@/store/authSlice';
+import { sendOtp, verifyOtp, loginWithPassword, clearError, resetOtp } from '@/store/authSlice';
 import { Phone, ShieldCheck, ArrowLeft, Eye, EyeOff, Lock, RefreshCw, KeyRound, CheckCircle2 } from 'lucide-react';
 import { DSButton, Input, Label, ErrorBanner } from '@/components/ui/primitives';
 import { SatyamLogo } from '@/components/brand/SatyamLogo';
 import { EmailOtpInput } from '@/components/auth/EmailOtpInput';
-import { isFarmerOnlyBuild } from '@/lib/appMode';
 import { API_BASE_URL, checkServerHealth, classifyUserError, fetchWithTimeout } from '@/lib/api';
 import { setSession, type User } from '@/store/authSlice';
 
@@ -52,7 +51,6 @@ export default function LoginPage() {
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [farmerOnlyWarning, setFarmerOnlyWarning] = useState<string | null>(null);
   const [serverUnreachable, setServerUnreachable] = useState(false);
   const [checkingServer, setCheckingServer] = useState(false);
 
@@ -65,8 +63,6 @@ export default function LoginPage() {
   const [resetError, setResetError] = useState<string | null>(null);
   const [resetSuccess, setResetSuccess] = useState(false);
   const [resetDevOtp, setResetDevOtp] = useState('');
-
-  const farmerOnly = isFarmerOnlyBuild();
 
   const retryHealthCheck = async () => {
     setCheckingServer(true);
@@ -122,21 +118,8 @@ export default function LoginPage() {
 
   useEffect(() => {
     if (!isAuthenticated || !user) return;
-    if (ADMIN_ROLES.has(user.role)) {
-      if (farmerOnly) {
-        const timer = setTimeout(() => {
-          setFarmerOnlyWarning(
-            t('errors.farmerOnlyApk', 'Administrator tools are available on the web portal only. Please sign in with a farmer account.')
-          );
-          void dispatch(logoutUser());
-        }, 0);
-        return () => clearTimeout(timer);
-      }
-      router.replace('/admin');
-    } else {
-      router.replace('/dashboard');
-    }
-  }, [isAuthenticated, user, router, farmerOnly, dispatch, t]);
+    router.replace(ADMIN_ROLES.has(user.role) ? '/admin' : '/dashboard');
+  }, [isAuthenticated, user, router]);
 
   const handleSendOtp = async (e?: React.FormEvent) => {
     e?.preventDefault();
@@ -152,17 +135,9 @@ export default function LoginPage() {
   };
 
   const submitOtp = async (code: string) => {
-    setFarmerOnlyWarning(null);
     const res = await dispatch(verifyOtp({ phone, otp: code }));
     if (verifyOtp.fulfilled.match(res)) {
       const role = res.payload?.user?.role;
-      if (ADMIN_ROLES.has(role) && farmerOnly) {
-        setFarmerOnlyWarning(
-          t('errors.farmerOnlyApk', 'Administrator tools are available on the web portal only. Please sign in with a farmer account.')
-        );
-        await dispatch(logoutUser());
-        return;
-      }
       router.replace(ADMIN_ROLES.has(role) ? '/admin' : '/dashboard');
     }
   };
@@ -203,7 +178,6 @@ export default function LoginPage() {
 
   const handlePasswordLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    setFarmerOnlyWarning(null);
     setLoginOtpError(null);
     setLoginOtpErrCode(null);
     dispatch(clearError());
@@ -217,13 +191,6 @@ export default function LoginPage() {
         return;
       }
       const role = res.payload?.user?.role;
-      if (ADMIN_ROLES.has(role) && farmerOnly) {
-        setFarmerOnlyWarning(
-          t('errors.farmerOnlyApk', 'Administrator tools are available on the web portal only. Please sign in with a farmer account.')
-        );
-        await dispatch(logoutUser());
-        return;
-      }
       router.replace(ADMIN_ROLES.has(role) ? '/admin' : '/dashboard');
     }
   };
@@ -257,13 +224,6 @@ export default function LoginPage() {
         });
         setLoginOtpError(classified.message);
         setLoginOtpErrCode(classified.code);
-        return;
-      }
-      if (data.user && ADMIN_ROLES.has(data.user.role) && farmerOnly) {
-        setFarmerOnlyWarning(
-          t('errors.farmerOnlyApk', 'Administrator tools are available on the web portal only. Please sign in with a farmer account.')
-        );
-        setLoginChallengeToken(null);
         return;
       }
       if (data.accessToken && data.user) {
@@ -400,32 +360,30 @@ export default function LoginPage() {
   };
 
   return (
-    <div className={`min-h-[calc(100vh-72px)] ${farmerOnly ? 'flex items-center justify-center' : 'grid lg:grid-cols-2'} bg-[#F3F6F5]`}>
-      {/* Left editorial panel (web only — omitted from farmer APK bundle) */}
-      {!farmerOnly && (
-        <div className="hidden lg:flex relative bg-[#0E4D5C] text-white overflow-hidden">
-          <Image
-            src="/hero-farmer.jpg"
-            alt="Farmland sunrise"
-            fill
-            className="object-cover opacity-35"
-            priority
-          />
-          <div className="relative z-10 flex flex-col justify-between p-14 bg-gradient-to-b from-[#081E26]/90 via-[#0E4D5C]/65 to-[#081E26]/95 w-full">
-            <div className="inline-flex items-center">
-              <SatyamLogo variant="sidebar" dark href="/" priority />
-            </div>
-            <div className="max-w-md">
-              <h2 className="text-4xl font-extrabold leading-tight mb-4">
-                Your farm records, forecasts, and AI advisor in one secure place.
-              </h2>
-              <p className="text-[#D4ECF2] text-base leading-relaxed">
-                Sign in with your email and password to manage farm plots, weather forecasts, crop scans, and daily tasks.
-              </p>
-            </div>
+    <div className="min-h-[calc(100vh-72px)] grid lg:grid-cols-2 bg-[#F3F6F5]">
+      {/* Left editorial panel */}
+      <div className="hidden lg:flex relative bg-[#0E4D5C] text-white overflow-hidden">
+        <Image
+          src="/hero-farmer.jpg"
+          alt="Farmland sunrise"
+          fill
+          className="object-cover opacity-35"
+          priority
+        />
+        <div className="relative z-10 flex flex-col justify-between p-14 bg-gradient-to-b from-[#081E26]/90 via-[#0E4D5C]/65 to-[#081E26]/95 w-full">
+          <div className="inline-flex items-center">
+            <SatyamLogo variant="sidebar" dark href="/" priority />
+          </div>
+          <div className="max-w-md">
+            <h2 className="text-4xl font-extrabold leading-tight mb-4">
+              Your farm records, forecasts, and AI advisor in one secure place.
+            </h2>
+            <p className="text-[#D4ECF2] text-base leading-relaxed">
+              Sign in with your email and password to manage farm plots, weather forecasts, crop scans, and daily tasks. Authorized staff sign in via the separate Staff Portal.
+            </p>
           </div>
         </div>
-      )}
+      </div>
 
       {/* Right form */}
       <div className="flex items-center justify-center p-5 sm:p-10 w-full satyam-screen-enter">
@@ -475,7 +433,7 @@ export default function LoginPage() {
             </div>
           )}
 
-          {serverUnreachable && !error && !farmerOnlyWarning && (
+          {serverUnreachable && !error && (
             <div className="mb-5 rounded-xl bg-[#FBF3DE] border border-[#EED59B] p-3.5 text-xs text-[#7A4F07] flex items-start justify-between gap-3">
               <span>{t('errors.serverUnavailable', 'Cannot reach the Satyam Agrotech server right now. Please check your internet connection or try again shortly.')}</span>
               <button
@@ -490,8 +448,8 @@ export default function LoginPage() {
             </div>
           )}
 
-          {(farmerOnlyWarning || error || resetError) && (
-            <ErrorBanner message={farmerOnlyWarning || resetError || error || ''} className="mb-5" />
+          {(error || resetError) && (
+            <ErrorBanner message={resetError || error || ''} className="mb-5" />
           )}
 
           {loginChallengeToken ? (
@@ -644,7 +602,7 @@ export default function LoginPage() {
             ) : !resetOtpSent ? (
               <form onSubmit={handleRequestResetOtp} className="space-y-4">
                 <div>
-                  <Label htmlFor="reset-email" required>{t('onboarding.account.email', 'Email address')}</Label>
+                  <Label htmlFor="reset-email" required>Email address</Label>
                   <Input
                     id="reset-email"
                     type="email"
@@ -769,12 +727,12 @@ export default function LoginPage() {
           <div className="mt-7 pt-5 border-t border-[#CAD8D4] flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-[#496168]">
             <span>
               {t('auth.login.noAccount', 'New farmer?')}{' '}
-              <Link href={farmerOnly ? '/onboarding?step=2' : '/register'} className="text-[#0E4D5C] font-bold hover:underline">
+              <Link href="/register" className="text-[#0E4D5C] font-bold hover:underline">
                 {t('auth.login.register', 'Create Account')}
               </Link>
             </span>
-            <Link href="/privacy" className="text-[#496168] hover:text-[#0E4D5C] font-medium hover:underline">
-              {t('navbar.privacy', 'Privacy Policy')}
+            <Link href="/admin/login" className="text-[#496168] hover:text-[#0E4D5C] font-medium hover:underline">
+              Staff Portal →
             </Link>
           </div>
         </div>

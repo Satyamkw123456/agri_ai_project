@@ -36,7 +36,7 @@ export default function AccountDeletionPage() {
           </div>
         </section>
 
-        <section className="pt-5 border-t border-[#E3ECEB]">
+        <section className="pt-5 border-t border-[#DCE7E4]">
           <h2 className="text-base font-bold text-[#172D32] mb-2">Option 2: Request deletion without reinstalling</h2>
           <p className="mb-3">
             If you have uninstalled the app or lost access to your phone, email or call our support team from your registered contact details with the subject <strong>&quot;Account Deletion Request&quot;</strong>. We verify ownership and complete deletion within 7 working days.
@@ -47,7 +47,7 @@ export default function AccountDeletionPage() {
           </div>
         </section>
 
-        <section className="pt-5 border-t border-[#E3ECEB]">
+        <section className="pt-5 border-t border-[#DCE7E4]">
           <h2 className="text-base font-bold text-[#172D32] mb-2">What gets deleted</h2>
           <p>
             Deleting your account permanently removes your profile, farm plots and boundaries, crop cycles, soil records, fertilizer logs, irrigation logs, calendar tasks, crop scan history, uploaded photos, advisor conversations, and yield estimates. Temporary security audit records may be retained briefly where legally required, with personal identifiers removed.

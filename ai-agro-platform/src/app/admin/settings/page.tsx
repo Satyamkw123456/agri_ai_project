@@ -34,11 +34,11 @@ export default function AdminSettingsPage() {
           <DSCard>
             <DSCardHeader><h2 className="text-sm font-bold">Runtime Flags (Secrets Never Exposed)</h2></DSCardHeader>
             <DSCardContent className="grid sm:grid-cols-2 lg:grid-cols-5 gap-3 text-xs">
-              <div className="p-3 rounded-xl bg-[#F7F9F7] border border-[#D5E0DE]"><strong>Env:</strong> {data.environment}</div>
-              <div className="p-3 rounded-xl bg-[#F7F9F7] border border-[#D5E0DE]"><strong>Storage:</strong> {data.storageDriver}</div>
-              <div className="p-3 rounded-xl bg-[#F7F9F7] border border-[#D5E0DE]"><strong>SMS:</strong> {data.smsProvider}</div>
-              <div className="p-3 rounded-xl bg-[#F7F9F7] border border-[#D5E0DE]"><strong>Export TTL:</strong> {data.exportRetentionHours}h</div>
-              <div className="p-3 rounded-xl bg-[#F7F9F7] border border-[#D5E0DE]"><strong>API Cron:</strong> {data.cronEnabledInApi ? 'On' : 'Worker only'}</div>
+              <div className="p-3 rounded-xl bg-[#F3F6F5] border border-[#CAD8D4]"><strong>Env:</strong> {data.environment}</div>
+              <div className="p-3 rounded-xl bg-[#F3F6F5] border border-[#CAD8D4]"><strong>Storage:</strong> {data.storageDriver}</div>
+              <div className="p-3 rounded-xl bg-[#F3F6F5] border border-[#CAD8D4]"><strong>SMS:</strong> {data.smsProvider}</div>
+              <div className="p-3 rounded-xl bg-[#F3F6F5] border border-[#CAD8D4]"><strong>Export TTL:</strong> {data.exportRetentionHours}h</div>
+              <div className="p-3 rounded-xl bg-[#F3F6F5] border border-[#CAD8D4]"><strong>API Cron:</strong> {data.cronEnabledInApi ? 'On' : 'Worker only'}</div>
             </DSCardContent>
           </DSCard>
 
@@ -46,19 +46,19 @@ export default function AdminSettingsPage() {
             <DSCardHeader><h2 className="text-sm font-bold">Server-Enforced Permission Matrix</h2></DSCardHeader>
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="bg-[#EDF3F2] uppercase text-[#3B5259]">
+                <thead className="bg-[#EAF1EF] uppercase text-[#496168]">
                   <tr>
                     <th className="px-4 py-3">Permission</th>
                     {data.roles.map((r) => <th key={r} className="px-3 py-3 text-center whitespace-nowrap">{r.replace('_', ' ')}</th>)}
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#E3ECEB]">
+                <tbody className="divide-y divide-[#DCE7E4]">
                   {Object.entries(data.permissionMatrix).map(([perm, allowed]) => (
                     <tr key={perm}>
-                      <td className="px-4 py-2.5 font-mono font-semibold text-[#0D2026] whitespace-nowrap">{perm}</td>
+                      <td className="px-4 py-2.5 font-mono font-semibold text-[#172D32] whitespace-nowrap">{perm}</td>
                       {data.roles.map((r) => (
                         <td key={r} className="px-3 py-2.5 text-center">
-                          {allowed.includes(r) ? <Badge tone="sage">✓</Badge> : <span className="text-[#B7C8C5]">—</span>}
+                          {allowed.includes(r) ? <Badge tone="sage">✓</Badge> : <span className="text-[#9CB3AD]">—</span>}
                         </td>
                       ))}
                     </tr>

@@ -52,13 +52,13 @@ export default function AdminLoginPage() {
 
   return (
     <div className="min-h-screen bg-[#0D3B46] flex items-center justify-center p-6">
-      <div className="w-full max-w-md bg-white rounded-3xl border border-[#D5E0DE] shadow-2xl p-8">
+      <div className="w-full max-w-md bg-white rounded-3xl border border-[#CAD8D4] shadow-2xl p-8">
         <div className="flex flex-col items-center text-center mb-6">
           <SatyamLogo variant="header" href="/" priority className="mb-4" />
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#E6F1F3] border border-[#BDD8DC] text-[11px] font-bold uppercase tracking-wider text-[#0E4D5C] mb-2">
             <ShieldCheck className="w-3.5 h-3.5" /> Admin Operations Portal
           </div>
-          <h1 className="text-lg font-extrabold text-[#0D2026]">Staff Sign In</h1>
+          <h1 className="text-lg font-extrabold text-[#172D32]">Staff Sign In</h1>
           <p className="text-xs text-[#536B72] mt-0.5">Server-verified administrative authentication required</p>
         </div>
 
@@ -104,9 +104,9 @@ export default function AdminLoginPage() {
           </DSButton>
         </form>
 
-        <div className="mt-6 pt-5 border-t border-[#E3ECEB] text-center space-y-2 text-xs text-[#536B72]">
+        <div className="mt-6 pt-5 border-t border-[#DCE7E4] text-center space-y-2 text-xs text-[#536B72]">
           <p>
-            Admin accounts cannot be created via public registration. Use <code className="bg-[#EDF3F2] px-1 rounded">scripts/provision-admin.js</code>.
+            Admin accounts cannot be created via public registration. Use <code className="bg-[#EAF1EF] px-1 rounded">scripts/provision-admin.js</code>.
           </p>
           <Link href="/" className="inline-flex items-center gap-1 font-semibold text-[#0E4D5C] hover:underline">
             <ArrowLeft className="w-3.5 h-3.5" /> Return to Public Site

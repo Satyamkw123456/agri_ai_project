@@ -234,7 +234,7 @@ export default function KisanAdvisorPage() {
   };
 
   return (
-    <div className="flex h-[calc(100vh-68px)] bg-[#F7F9F7] relative overflow-hidden">
+    <div className="flex h-[calc(100vh-68px)] bg-[#F3F6F5] relative overflow-hidden">
       {/* Mobile Sidebar Backdrop */}
       {sidebarOpen && (
         <div className="fixed inset-0 bg-black/40 z-30 md:hidden" onClick={() => setSidebarOpen(false)} />
@@ -243,16 +243,16 @@ export default function KisanAdvisorPage() {
       {/* Conversation History Sidebar */}
       <aside
         className={clsx(
-          'w-72 bg-white border-r border-[#D5E0DE] flex flex-col shrink-0 z-40 transition-transform',
+          'w-72 bg-white border-r border-[#CAD8D4] flex flex-col shrink-0 z-40 transition-transform',
           'fixed md:static inset-y-0 left-0 md:translate-x-0',
           sidebarOpen ? 'translate-x-0' : '-translate-x-full'
         )}
       >
-        <div className="p-4 border-b border-[#E3ECEB] flex items-center justify-between gap-2">
+        <div className="p-4 border-b border-[#DCE7E4] flex items-center justify-between gap-2">
           <DSButton onClick={createNewChat} size="sm" className="flex-1">
             <MessageSquarePlus className="w-4 h-4" /> New Chat
           </DSButton>
-          <button type="button" onClick={() => setSidebarOpen(false)} aria-label="Close history" className="md:hidden p-2 rounded-lg hover:bg-[#EDF3F2]">
+          <button type="button" onClick={() => setSidebarOpen(false)} aria-label="Close history" className="md:hidden p-2 rounded-lg hover:bg-[#EAF1EF]">
             <X className="w-4 h-4" />
           </button>
         </div>
@@ -271,7 +271,7 @@ export default function KisanAdvisorPage() {
                 onClick={() => { setActiveChatId(c.id); setSidebarOpen(false); }}
                 className={clsx(
                   'group flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl cursor-pointer text-sm transition-colors',
-                  activeChatId === c.id ? 'bg-[#E6F1F3] text-[#0E4D5C] font-semibold' : 'hover:bg-[#EDF3F2] text-[#0D2026]'
+                  activeChatId === c.id ? 'bg-[#E6F1F3] text-[#0E4D5C] font-semibold' : 'hover:bg-[#EAF1EF] text-[#172D32]'
                 )}
               >
                 <div className="min-w-0 flex-1">
@@ -294,13 +294,13 @@ export default function KisanAdvisorPage() {
 
       {/* Main Chat Panel */}
       <div className="flex-1 flex flex-col min-w-0">
-        <div className="px-4 py-3 bg-white border-b border-[#D5E0DE] flex items-center justify-between gap-3">
+        <div className="px-4 py-3 bg-white border-b border-[#CAD8D4] flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
               onClick={() => setSidebarOpen(true)}
               aria-label="Open chat history"
-              className="md:hidden p-2 rounded-lg hover:bg-[#EDF3F2]"
+              className="md:hidden p-2 rounded-lg hover:bg-[#EAF1EF]"
             >
               <PanelLeft className="w-4 h-4" />
             </button>
@@ -308,7 +308,7 @@ export default function KisanAdvisorPage() {
               <Bot className="w-4 h-4" />
             </div>
             <div className="min-w-0">
-              <h1 className="text-sm font-bold text-[#0D2026] truncate">Kisan AI Advisor</h1>
+              <h1 className="text-sm font-bold text-[#172D32] truncate">Kisan AI Advisor</h1>
               <p className="text-[11px] text-[#536B72] truncate">
                 Uses your saved farm context, weather, and mandi data when available
               </p>
@@ -345,8 +345,8 @@ export default function KisanAdvisorPage() {
               <div className="w-14 h-14 rounded-2xl bg-[#E6F1F3] text-[#0E4D5C] flex items-center justify-center mx-auto mb-4">
                 <Bot className="w-7 h-7" />
               </div>
-              <h2 className="text-xl font-bold text-[#0D2026]">Ask Kisan AI about your farm</h2>
-              <p className="text-sm text-[#3B5259] mt-2 mb-8">
+              <h2 className="text-xl font-bold text-[#172D32]">Ask Kisan AI about your farm</h2>
+              <p className="text-sm text-[#496168] mt-2 mb-8">
                 Responses adapt to your selected language ({lang.toUpperCase()}) and explain uncertainty. Always confirm critical chemical or financial choices with a local KVK expert.
               </p>
               <div className="grid sm:grid-cols-2 gap-3 text-left">
@@ -357,12 +357,12 @@ export default function KisanAdvisorPage() {
                       key={sp.label}
                       type="button"
                       onClick={() => sendText(sp.text)}
-                      className="p-4 rounded-2xl bg-white border border-[#D5E0DE] hover:border-[#237A3B] hover:bg-[#E6F1F3]/40 text-left transition-colors cursor-pointer"
+                      className="p-4 rounded-2xl bg-white border border-[#CAD8D4] hover:border-[#237A3B] hover:bg-[#E6F1F3]/40 text-left transition-colors cursor-pointer"
                     >
                       <div className="flex items-center gap-2 text-xs font-bold text-[#0E4D5C] mb-1">
                         <Icon className="w-4 h-4" /> {sp.label}
                       </div>
-                      <p className="text-xs text-[#3B5259]">{sp.text}</p>
+                      <p className="text-xs text-[#496168]">{sp.text}</p>
                     </button>
                   );
                 })}
@@ -388,7 +388,7 @@ export default function KisanAdvisorPage() {
                     <img
                       src={resolveMediaUrl(m.imageUrl)}
                       alt="Attached crop photo"
-                      className="max-w-[240px] rounded-xl border border-[#D5E0DE] object-cover"
+                      className="max-w-[240px] rounded-xl border border-[#CAD8D4] object-cover"
                     />
                   )}
                   {m.content && (
@@ -397,7 +397,7 @@ export default function KisanAdvisorPage() {
                         'px-4 py-3 rounded-2xl text-sm leading-relaxed whitespace-pre-wrap shadow-xs',
                         m.role === 'user'
                           ? 'bg-[#0E4D5C] text-white rounded-tr-sm'
-                          : 'bg-white border border-[#D5E0DE] text-[#0D2026] rounded-tl-sm'
+                          : 'bg-white border border-[#CAD8D4] text-[#172D32] rounded-tl-sm'
                       )}
                     >
                       {m.content}
@@ -410,7 +410,7 @@ export default function KisanAdvisorPage() {
                       <button
                         type="button"
                         onClick={() => handleCopy(m.content)}
-                        className="inline-flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-[#EDF3F2] cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-[#EAF1EF] cursor-pointer"
                       >
                         <Copy className="w-3 h-3" /> Copy
                       </button>
@@ -457,7 +457,7 @@ export default function KisanAdvisorPage() {
               <div className="w-8 h-8 rounded-full bg-[#E6F1F3] text-[#0E4D5C] flex items-center justify-center shrink-0">
                 <Bot className="w-4 h-4" />
               </div>
-              <div className="px-4 py-3 rounded-2xl bg-white border border-[#D5E0DE] text-sm text-[#3B5259] flex items-center gap-2">
+              <div className="px-4 py-3 rounded-2xl bg-white border border-[#CAD8D4] text-sm text-[#496168] flex items-center gap-2">
                 <Loader2 className="w-4 h-4 animate-spin text-[#237A3B]" /> Generating grounded response...
               </div>
             </div>
@@ -466,12 +466,12 @@ export default function KisanAdvisorPage() {
         </div>
 
         {/* Composer */}
-        <div className="bg-white border-t border-[#D5E0DE] p-3 sm:p-4">
+        <div className="bg-white border-t border-[#CAD8D4] p-3 sm:p-4">
           <div className="max-w-4xl mx-auto">
             {imagePreview && (
               <div className="mb-2.5 relative inline-block">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={imagePreview} alt="Upload preview" className="h-16 rounded-lg border border-[#D5E0DE] object-cover" />
+                <img src={imagePreview} alt="Upload preview" className="h-16 rounded-lg border border-[#CAD8D4] object-cover" />
                 <button
                   type="button"
                   onClick={clearImage}
@@ -501,7 +501,7 @@ export default function KisanAdvisorPage() {
                 type="button"
                 aria-label="Attach crop photo"
                 onClick={() => fileInputRef.current?.click()}
-                className="w-10 h-10 rounded-xl border border-[#B7C8C5] bg-white hover:bg-[#EDF3F2] flex items-center justify-center text-[#3B5259] shrink-0 cursor-pointer"
+                className="w-10 h-10 rounded-xl border border-[#9CB3AD] bg-white hover:bg-[#EAF1EF] flex items-center justify-center text-[#496168] shrink-0 cursor-pointer"
               >
                 <Paperclip className="w-4 h-4" />
               </button>
@@ -524,7 +524,7 @@ export default function KisanAdvisorPage() {
                 }}
                 rows={1}
                 placeholder="Ask about crops, weather, soil, pests, or mandi prices..."
-                className="flex-1 min-h-[40px] max-h-32 px-3.5 py-2.5 rounded-xl bg-[#F7F9F7] border border-[#B7C8C5] text-sm text-[#0D2026] resize-none focus:outline-none focus:border-[#237A3B]"
+                className="flex-1 min-h-[40px] max-h-32 px-3.5 py-2.5 rounded-xl bg-[#F3F6F5] border border-[#9CB3AD] text-sm text-[#172D32] resize-none focus:outline-none focus:border-[#237A3B]"
               />
 
               {lastFailedText && !sending && (

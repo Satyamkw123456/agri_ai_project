@@ -69,9 +69,9 @@ export default function AdminAdvisorPage() {
           <DSCard>
             <DSCardHeader><h2 className="text-sm font-bold">Configured Model Slots (Credentials Never Exposed)</h2></DSCardHeader>
             <DSCardContent className="grid sm:grid-cols-3 gap-3 text-xs">
-              <div className="p-3 rounded-xl bg-[#F7F9F7] border border-[#D5E0DE]"><strong>Primary:</strong> {data.providerStatus.primary}</div>
-              <div className="p-3 rounded-xl bg-[#F7F9F7] border border-[#D5E0DE]"><strong>Vision:</strong> {data.providerStatus.vision}</div>
-              <div className="p-3 rounded-xl bg-[#F7F9F7] border border-[#D5E0DE]"><strong>Fallback:</strong> {data.providerStatus.fallback}</div>
+              <div className="p-3 rounded-xl bg-[#F3F6F5] border border-[#CAD8D4]"><strong>Primary:</strong> {data.providerStatus.primary}</div>
+              <div className="p-3 rounded-xl bg-[#F3F6F5] border border-[#CAD8D4]"><strong>Vision:</strong> {data.providerStatus.vision}</div>
+              <div className="p-3 rounded-xl bg-[#F3F6F5] border border-[#CAD8D4]"><strong>Fallback:</strong> {data.providerStatus.fallback}</div>
             </DSCardContent>
           </DSCard>
         </>
@@ -88,7 +88,7 @@ export default function AdminAdvisorPage() {
         {loading ? <TableSkeleton rows={5} cols={4} /> : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="bg-[#EDF3F2] text-[#3B5259] uppercase">
+              <thead className="bg-[#EAF1EF] text-[#496168] uppercase">
                 <tr>
                   <th className="px-4 py-3">Provider</th>
                   <th className="px-4 py-3">Latency</th>
@@ -96,7 +96,7 @@ export default function AdminAdvisorPage() {
                   <th className="px-4 py-3">Redacted Excerpt</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E3ECEB]">
+              <tbody className="divide-y divide-[#DCE7E4]">
                 {(!data?.samples || data.samples.length === 0) ? (
                   <tr><td colSpan={4} className="p-8 text-center text-[#536B72]">No samples match current filter.</td></tr>
                 ) : data.samples.map((s) => (
@@ -107,7 +107,7 @@ export default function AdminAdvisorPage() {
                       {s.flagged && <Badge tone="danger">Flagged</Badge>}
                       {s.feedback && <Badge tone={s.feedback === 'up' ? 'sage' : 'amber'}>{s.feedback}</Badge>}
                     </td>
-                    <td className="px-4 py-3 text-[#3B5259] max-w-xl">{s.redactedExcerpt}</td>
+                    <td className="px-4 py-3 text-[#496168] max-w-xl">{s.redactedExcerpt}</td>
                   </tr>
                 ))}
               </tbody>

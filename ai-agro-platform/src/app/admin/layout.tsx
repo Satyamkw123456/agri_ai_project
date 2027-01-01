@@ -32,7 +32,6 @@ import { logoutUser, fetchProfile } from '@/store/authSlice';
 import { apiService } from '@/services/apiService';
 import { Badge } from '@/components/ui/primitives';
 import { SatyamLogo } from '@/components/brand/SatyamLogo';
-import { isFarmerOnlyBuild } from '@/lib/appMode';
 
 const NAV_ITEMS = [
   { label: 'Overview', href: '/admin', icon: LayoutDashboard },
@@ -64,13 +63,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const [deniedMsg, setDeniedMsg] = useState<string | null>(null);
 
   const isLoginRoute = pathname === '/admin/login';
-  const farmerOnly = isFarmerOnlyBuild();
 
   useEffect(() => {
-    if (farmerOnly) {
-      router.replace('/dashboard');
-      return;
-    }
     if (isLoginRoute) {
       setChecking(false);
       return;
@@ -105,15 +99,14 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     return () => {
       active = false;
     };
-  }, [farmerOnly, isLoginRoute, isAuthenticated, router, dispatch, user]);
+  }, [isLoginRoute, isAuthenticated, router, dispatch, user]);
 
-  if (farmerOnly) return null;
   if (isLoginRoute) return <>{children}</>;
 
   if (checking) {
     return (
-      <div className="min-h-screen bg-[#F7F9F7] flex items-center justify-center">
-        <div className="flex items-center gap-2.5 text-sm font-medium text-[#3B5259]">
+      <div className="min-h-screen bg-[#F3F6F5] flex items-center justify-center">
+        <div className="flex items-center gap-2.5 text-sm font-medium text-[#496168]">
           <Loader2 className="w-5 h-5 animate-spin text-[#0E4D5C]" /> Verifying administrative permissions...
         </div>
       </div>
@@ -122,11 +115,11 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
   if (deniedMsg) {
     return (
-      <div className="min-h-screen bg-[#F7F9F7] flex items-center justify-center p-6">
+      <div className="min-h-screen bg-[#F3F6F5] flex items-center justify-center p-6">
         <div className="max-w-md bg-white border border-[#FECDCA] rounded-2xl p-8 text-center shadow-lg">
           <ShieldCheck className="w-10 h-10 text-[#B42318] mx-auto mb-3" />
-          <h1 className="text-xl font-bold text-[#0D2026] mb-2">Unauthorized Access</h1>
-          <p className="text-sm text-[#3B5259] mb-6">{deniedMsg}</p>
+          <h1 className="text-xl font-bold text-[#172D32] mb-2">Unauthorized Access</h1>
+          <p className="text-sm text-[#496168] mb-6">{deniedMsg}</p>
           <div className="flex justify-center gap-3">
             <Link href="/dashboard" className="btn-outline text-sm py-2 px-4">Go to Farmer App</Link>
             <Link href="/admin/login" className="btn-primary text-sm py-2 px-4">Staff Sign In</Link>
@@ -170,7 +163,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   );
 
   return (
-    <div className="min-h-screen bg-[#F0F5F4] flex">
+    <div className="min-h-screen bg-[#F3F6F5] flex">
       {/* Desktop Collapsible Sidebar */}
       <aside
         aria-label="Admin portal navigation"
@@ -235,20 +228,20 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
       {/* Main Content */}
       <div className={clsx('flex-1 flex flex-col min-w-0 min-h-screen transition-all', collapsed ? 'lg:pl-[70px]' : 'lg:pl-60')}>
-        <header className="sticky top-0 z-30 h-[64px] bg-white border-b border-[#D5E0DE] px-4 md:px-6 flex items-center justify-between gap-3">
+        <header className="sticky top-0 z-30 h-[64px] bg-white border-b border-[#CAD8D4] px-4 md:px-6 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <button type="button" onClick={() => setMobileOpen(true)} aria-label="Open admin menu" className="lg:hidden p-2 rounded-lg hover:bg-[#EDF3F2]">
+            <button type="button" onClick={() => setMobileOpen(true)} aria-label="Open admin menu" className="lg:hidden p-2 rounded-lg hover:bg-[#EAF1EF]">
               <Menu className="w-5 h-5" />
             </button>
-            <div className="text-xs font-semibold text-[#3B5259]">
-              Operations Console <span className="text-[#B7C8C5] mx-1.5">/</span>
+            <div className="text-xs font-semibold text-[#496168]">
+              Operations Console <span className="text-[#9CB3AD] mx-1.5">/</span>
               <span className="text-[#0E4D5C] font-bold">{NAV_ITEMS.find((i) => i.href === pathname)?.label || 'Workspace'}</span>
             </div>
           </div>
 
           <div className="flex items-center gap-3">
             <Badge tone="forest">{(verifiedRole || user?.role || 'staff').replace('_', ' ')}</Badge>
-            <Link href="/dashboard" className="hidden sm:inline-block text-xs font-semibold text-[#3B5259] hover:text-[#0E4D5C]">
+            <Link href="/dashboard" className="hidden sm:inline-block text-xs font-semibold text-[#496168] hover:text-[#0E4D5C]">
               Farmer App ↗
             </Link>
           </div>

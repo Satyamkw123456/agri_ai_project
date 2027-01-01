@@ -120,7 +120,7 @@ export default function FertilizerPage() {
 
       <div className="grid lg:grid-cols-12 gap-6">
         <DSCard className="lg:col-span-5">
-          <DSCardHeader><h2 className="text-base font-bold text-[#0D2026]">Soil Health Inputs</h2></DSCardHeader>
+          <DSCardHeader><h2 className="text-base font-bold text-[#172D32]">Soil Health Inputs</h2></DSCardHeader>
           <DSCardContent>
             <form onSubmit={(e) => { e.preventDefault(); handleRun(false); }} className="space-y-4">
               <div className="grid grid-cols-3 gap-3">
@@ -192,7 +192,7 @@ export default function FertilizerPage() {
         <div className="lg:col-span-7 space-y-6">
           <DSCard>
             <DSCardHeader>
-              <h2 className="text-base font-bold text-[#0D2026]">Recommended Nutrient Plan</h2>
+              <h2 className="text-base font-bold text-[#172D32]">Recommended Nutrient Plan</h2>
               {data && (
                 <DSButton size="sm" variant="outline" onClick={addToCalendar}>
                   <CalendarPlus className="w-4 h-4" /> Add to Calendar
@@ -216,23 +216,23 @@ export default function FertilizerPage() {
                       </div>
                       <Badge tone="forest">{data.quantity}</Badge>
                     </div>
-                    <p className="text-xs text-[#3B5259] mt-2"><strong>Timing:</strong> {data.timing} · <strong>Indicative Cost:</strong> {data.cost}</p>
-                    <p className="text-xs text-[#0D2026] mt-1">{data.applicationMethod}</p>
+                    <p className="text-xs text-[#496168] mt-2"><strong>Timing:</strong> {data.timing} · <strong>Indicative Cost:</strong> {data.cost}</p>
+                    <p className="text-xs text-[#172D32] mt-1">{data.applicationMethod}</p>
                   </div>
 
                   {data.mlAnalysis?.dosagePerAcreKg && (
                     <div className="grid grid-cols-3 gap-3 text-center">
-                      <div className="p-3 rounded-xl bg-[#F7F9F7] border border-[#D5E0DE]">
+                      <div className="p-3 rounded-xl bg-[#F3F6F5] border border-[#CAD8D4]">
                         <span className="text-[10px] uppercase font-bold text-[#536B72]">Urea (46-0-0)</span>
-                        <p className="text-lg font-extrabold text-[#0D2026] tabular-nums">{data.mlAnalysis.dosagePerAcreKg.urea} kg/ac</p>
+                        <p className="text-lg font-extrabold text-[#172D32] tabular-nums">{data.mlAnalysis.dosagePerAcreKg.urea} kg/ac</p>
                       </div>
-                      <div className="p-3 rounded-xl bg-[#F7F9F7] border border-[#D5E0DE]">
+                      <div className="p-3 rounded-xl bg-[#F3F6F5] border border-[#CAD8D4]">
                         <span className="text-[10px] uppercase font-bold text-[#536B72]">DAP (18-46-0)</span>
-                        <p className="text-lg font-extrabold text-[#0D2026] tabular-nums">{data.mlAnalysis.dosagePerAcreKg.dap} kg/ac</p>
+                        <p className="text-lg font-extrabold text-[#172D32] tabular-nums">{data.mlAnalysis.dosagePerAcreKg.dap} kg/ac</p>
                       </div>
-                      <div className="p-3 rounded-xl bg-[#F7F9F7] border border-[#D5E0DE]">
+                      <div className="p-3 rounded-xl bg-[#F3F6F5] border border-[#CAD8D4]">
                         <span className="text-[10px] uppercase font-bold text-[#536B72]">MOP (0-0-60)</span>
-                        <p className="text-lg font-extrabold text-[#0D2026] tabular-nums">{data.mlAnalysis.dosagePerAcreKg.mop} kg/ac</p>
+                        <p className="text-lg font-extrabold text-[#172D32] tabular-nums">{data.mlAnalysis.dosagePerAcreKg.mop} kg/ac</p>
                       </div>
                     </div>
                   )}
@@ -245,7 +245,7 @@ export default function FertilizerPage() {
 
                   {data.assumptions && (
                     <div className="text-xs text-[#536B72] space-y-1">
-                      <strong className="text-[#0D2026]">Assumptions:</strong>
+                      <strong className="text-[#172D32]">Assumptions:</strong>
                       {data.assumptions.map((a, i) => <p key={i}>• {a}</p>)}
                     </div>
                   )}
@@ -255,16 +255,16 @@ export default function FertilizerPage() {
           </DSCard>
 
           <DSCard>
-            <DSCardHeader><h2 className="text-base font-bold text-[#0D2026]">Saved Fertilizer Plans ({plans.length})</h2></DSCardHeader>
+            <DSCardHeader><h2 className="text-base font-bold text-[#172D32]">Saved Fertilizer Plans ({plans.length})</h2></DSCardHeader>
             <DSCardContent>
               {plans.length === 0 ? (
                 <p className="text-xs text-[#536B72] text-center py-6">No saved plans yet.</p>
               ) : (
-                <ul className="divide-y divide-[#E3ECEB]">
+                <ul className="divide-y divide-[#DCE7E4]">
                   {plans.map((p) => (
                     <li key={p.id} className="py-3 flex items-center justify-between gap-3 text-sm">
                       <div>
-                        <p className="font-semibold text-[#0D2026]">{p.crop} · {p.growthStage}</p>
+                        <p className="font-semibold text-[#172D32]">{p.crop} · {p.growthStage}</p>
                         <p className="text-xs text-[#536B72]">{p.recommendation?.fertilizer || 'Plan'} · {new Date(p.createdAt).toLocaleDateString()}</p>
                       </div>
                       <button

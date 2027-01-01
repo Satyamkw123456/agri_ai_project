@@ -109,7 +109,7 @@ export default function PestMonitoringPage() {
 
       <div className="grid lg:grid-cols-12 gap-6">
         <DSCard className="lg:col-span-5">
-          <DSCardHeader><h2 className="text-base font-bold text-[#0D2026]">Weather-Based Risk Check</h2></DSCardHeader>
+          <DSCardHeader><h2 className="text-base font-bold text-[#172D32]">Weather-Based Risk Check</h2></DSCardHeader>
           <DSCardContent>
             <form
               onSubmit={(e) => {
@@ -158,7 +158,7 @@ export default function PestMonitoringPage() {
         </DSCard>
 
         <DSCard className="lg:col-span-7">
-          <DSCardHeader><h2 className="text-base font-bold text-[#0D2026]">Modeled Risk Output</h2></DSCardHeader>
+          <DSCardHeader><h2 className="text-base font-bold text-[#172D32]">Modeled Risk Output</h2></DSCardHeader>
           <DSCardContent>
             {!data ? (
               <EmptyState
@@ -168,23 +168,23 @@ export default function PestMonitoringPage() {
               />
             ) : (
               <div className="space-y-4">
-                <div className="flex items-start justify-between gap-3 p-4 rounded-xl bg-[#F7F9F7] border border-[#D5E0DE]">
+                <div className="flex items-start justify-between gap-3 p-4 rounded-xl bg-[#F3F6F5] border border-[#CAD8D4]">
                   <div>
                     <Badge tone={data.riskLevel === 'High' ? 'danger' : data.riskLevel === 'Medium' ? 'amber' : 'sage'}>
                       {data.riskLevel} Risk
                     </Badge>
-                    <h3 className="text-lg font-bold text-[#0D2026] mt-1">{data.pestName}</h3>
+                    <h3 className="text-lg font-bold text-[#172D32] mt-1">{data.pestName}</h3>
                     <p className="text-xs text-[#536B72]">Window: {data.timeframe}</p>
                   </div>
                   {data.mlAnalysis?.riskScore != null && (
                     <span className="text-2xl font-extrabold text-[#0E4D5C] tabular-nums">{data.mlAnalysis.riskScore}/100</span>
                   )}
                 </div>
-                <p className="text-sm text-[#3B5259] leading-relaxed">{data.reasoning}</p>
+                <p className="text-sm text-[#496168] leading-relaxed">{data.reasoning}</p>
                 {data.preventiveMeasures && (
                   <div className="text-xs space-y-1">
-                    <strong className="text-[#0D2026] uppercase text-[11px]">Scouting & Prevention</strong>
-                    {data.preventiveMeasures.map((m, i) => <p key={i} className="text-[#3B5259]">• {m}</p>)}
+                    <strong className="text-[#172D32] uppercase text-[11px]">Scouting & Prevention</strong>
+                    {data.preventiveMeasures.map((m, i) => <p key={i} className="text-[#496168]">• {m}</p>)}
                   </div>
                 )}
                 <p className="text-xs text-[#7A4F07] bg-[#FBF3DE] border border-[#EED59B] rounded-xl p-3">
@@ -199,7 +199,7 @@ export default function PestMonitoringPage() {
       {/* Logged Observations */}
       <DSCard>
         <DSCardHeader>
-          <h2 className="text-base font-bold text-[#0D2026]">Field Observations Log ({observations.length})</h2>
+          <h2 className="text-base font-bold text-[#172D32]">Field Observations Log ({observations.length})</h2>
         </DSCardHeader>
         <DSCardContent>
           {observations.length === 0 ? (
@@ -210,12 +210,12 @@ export default function PestMonitoringPage() {
               action={<DSButton size="sm" onClick={() => setModalOpen(true)}>Log First Observation</DSButton>}
             />
           ) : (
-            <ul className="divide-y divide-[#E3ECEB]">
+            <ul className="divide-y divide-[#DCE7E4]">
               {observations.map((obs) => (
                 <li key={obs.id} className="py-3.5 flex items-start justify-between gap-3">
                   <div>
                     <div className="flex items-center gap-2 flex-wrap">
-                      <strong className="text-sm text-[#0D2026]">{obs.pestName}</strong>
+                      <strong className="text-sm text-[#172D32]">{obs.pestName}</strong>
                       <Badge tone={obs.observationType === 'verified_finding' ? 'sage' : 'neutral'}>
                         {obs.observationType === 'verified_finding' ? 'Verified Finding' : 'User Report'}
                       </Badge>
@@ -224,7 +224,7 @@ export default function PestMonitoringPage() {
                     <p className="text-xs text-[#536B72] mt-1">
                       {obs.crop} · {new Date(obs.observedAt).toLocaleDateString()} {obs.locationLabel ? `· ${obs.locationLabel}` : ''}
                     </p>
-                    {obs.description && <p className="text-xs text-[#3B5259] mt-1">{obs.description}</p>}
+                    {obs.description && <p className="text-xs text-[#496168] mt-1">{obs.description}</p>}
                   </div>
                   <button
                     type="button"

@@ -91,10 +91,10 @@ export default function AdminSystemPage() {
             <DSCardHeader><h2 className="text-sm font-bold">Route Latency Breakdown</h2></DSCardHeader>
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="bg-[#EDF3F2] uppercase text-[#3B5259]">
+                <thead className="bg-[#EAF1EF] uppercase text-[#496168]">
                   <tr><th className="px-4 py-3">Route</th><th className="px-4 py-3">Requests</th><th className="px-4 py-3">4xx/5xx</th><th className="px-4 py-3">Avg Latency</th></tr>
                 </thead>
-                <tbody className="divide-y divide-[#E3ECEB]">
+                <tbody className="divide-y divide-[#DCE7E4]">
                   {data.metrics.topRoutes.map((r) => (
                     <tr key={r.route}>
                       <td className="px-4 py-2.5 font-mono">{r.route}</td>

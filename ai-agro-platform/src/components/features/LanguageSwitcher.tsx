@@ -6,7 +6,6 @@ import { Globe } from 'lucide-react';
 import { clsx } from 'clsx';
 import { useAppDispatch } from '@/store/hooks';
 import { setLanguage } from '@/store/i18nSlice';
-import { nativePrefs } from '@/lib/native/platform';
 
 const LANGUAGES = [
   { code: 'en', locale: 'en-IN', label: 'EN', name: 'English' },
@@ -26,7 +25,9 @@ export function LanguageSwitcher({ compact = false }: { compact?: boolean }) {
   const handleSwitch = (code: 'en' | 'hi' | 'mr', locale: 'en-IN' | 'hi-IN' | 'mr-IN') => {
     i18n.changeLanguage(code);
     dispatch(setLanguage(locale));
-    void nativePrefs.set('agro_lang', code);
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('agro_lang', code);
+    }
   };
 
   return (
@@ -34,7 +35,7 @@ export function LanguageSwitcher({ compact = false }: { compact?: boolean }) {
       role="group"
       aria-label="Language selector"
       className={clsx(
-        'inline-flex items-center gap-0.5 p-1 rounded-xl bg-[#EDF3F2] border border-[#D5E0DE]',
+        'inline-flex items-center gap-0.5 p-1 rounded-xl bg-[#EAF1EF] border border-[#CAD8D4]',
         compact && 'p-0.5'
       )}
     >
@@ -54,7 +55,7 @@ export function LanguageSwitcher({ compact = false }: { compact?: boolean }) {
               compact ? 'px-2 py-1 text-[11px] min-h-[32px]' : 'px-2.5 py-1 min-h-[34px]',
               isSelected
                 ? 'bg-[#0E4D5C] text-white shadow-xs'
-                : 'text-[#3B5259] hover:text-[#0E4D5C] hover:bg-white/70'
+                : 'text-[#496168] hover:text-[#0E4D5C] hover:bg-white/70'
             )}
           >
             {compact ? lang.label : lang.code === 'en' ? 'EN' : lang.code === 'hi' ? 'हिन्दी' : 'मराठी'}

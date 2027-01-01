@@ -4,7 +4,6 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { WifiOff, Wifi, RefreshCw, AlertCircle } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { offlineService } from '@/services/offlineService';
-import { nativeNetwork } from '@/lib/native/platform';
 import { useAppSelector } from '@/store/hooks';
 
 export function OfflineIndicator() {
@@ -34,42 +33,40 @@ export function OfflineIndicator() {
   useEffect(() => {
     let active = true;
     const initTimer = setTimeout(() => {
-      void nativeNetwork.getOnline().then((online) => {
-        if (active) setIsOffline(!online);
-      });
+      if (active) setIsOffline(!navigator.onLine);
       void refreshQueue();
     }, 0);
 
-    let unsubscribe: (() => void) | undefined;
-    void nativeNetwork
-      .subscribe(async (connected) => {
-        if (!active) return;
-        if (connected) {
-          setIsOffline(false);
-          setShowBackOnline(true);
-          if (userId) {
-            setSyncing(true);
-            await offlineService.sync(userId);
-            await refreshQueue();
-            setSyncing(false);
-          }
-          setTimeout(() => {
-            if (active) setShowBackOnline(false);
-          }, 3500);
-        } else {
-          setIsOffline(true);
-          void refreshQueue();
-        }
-      })
-      .then((fn) => {
-        unsubscribe = fn;
-      });
+    const handleOnline = async () => {
+      if (!active) return;
+      setIsOffline(false);
+      setShowBackOnline(true);
+      if (userId) {
+        setSyncing(true);
+        await offlineService.sync(userId);
+        await refreshQueue();
+        setSyncing(false);
+      }
+      setTimeout(() => {
+        if (active) setShowBackOnline(false);
+      }, 3500);
+    };
+
+    const handleOffline = () => {
+      if (!active) return;
+      setIsOffline(true);
+      void refreshQueue();
+    };
+
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
 
     const timer = setInterval(() => void refreshQueue(), 8000);
     return () => {
       active = false;
       clearTimeout(initTimer);
-      unsubscribe?.();
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
       clearInterval(timer);
     };
   }, [userId, refreshQueue]);

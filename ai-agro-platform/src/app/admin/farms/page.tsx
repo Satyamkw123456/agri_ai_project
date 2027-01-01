@@ -87,7 +87,7 @@ export default function AdminFarmsPage() {
           <>
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs sm:text-sm">
-                <thead className="bg-[#EDF3F2] text-[#3B5259] uppercase text-xs">
+                <thead className="bg-[#EAF1EF] text-[#496168] uppercase text-xs">
                   <tr>
                     <th className="px-4 py-3">Farm</th>
                     <th className="px-4 py-3">Crop</th>
@@ -97,7 +97,7 @@ export default function AdminFarmsPage() {
                     <th className="px-4 py-3">Activity</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#E3ECEB]">
+                <tbody className="divide-y divide-[#DCE7E4]">
                   {farms.map((f) => (
                     <tr key={f.id}>
                       <td className="px-4 py-3 font-semibold">{f.name || 'Unnamed'}</td>

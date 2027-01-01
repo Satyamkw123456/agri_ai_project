@@ -1,7 +1,5 @@
 import type { NextConfig } from 'next';
 
-const isMobileExport = process.env.BUILD_TARGET === 'mobile';
-
 const remotePatterns: NonNullable<NextConfig['images']>['remotePatterns'] = [
   { protocol: 'https', hostname: 'images.unsplash.com' },
   { protocol: 'https', hostname: '**.unsplash.com' },
@@ -17,15 +15,11 @@ if (process.env.NODE_ENV !== 'production') {
 }
 
 const nextConfig: NextConfig = {
-  // Dual-mode build:
-  // - Default web deployment: standalone SSR server (includes web-only /admin portal)
-  // - Capacitor mobile build (BUILD_TARGET=mobile): static export in /out (farmer-only)
-  output: isMobileExport ? 'export' : 'standalone',
-  trailingSlash: isMobileExport ? true : false,
+  output: 'standalone',
   reactCompiler: true,
   images: {
     remotePatterns,
-    unoptimized: isMobileExport ? true : false,
+    unoptimized: false,
   },
 };
 

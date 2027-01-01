@@ -5,7 +5,6 @@ import { Mic, MicOff, Volume2, Square, Check, RotateCcw, X, VolumeX } from 'luci
 import { useTranslation } from 'react-i18next';
 import { clsx } from 'clsx';
 import { SpeechRecognitionEvent } from '@/types';
-import { isNativePlatform, nativeSpeech } from '@/lib/native/platform';
 
 interface VoiceInputProps {
   onResult: (text: string) => void;
@@ -20,10 +19,10 @@ interface VoiceInputProps {
 const emptySubscribe = () => () => {};
 const getSpeechSupport = () =>
   typeof window !== 'undefined' &&
-  (isNativePlatform() || 'SpeechRecognition' in window || 'webkitSpeechRecognition' in window);
+  ('SpeechRecognition' in window || 'webkitSpeechRecognition' in window);
 
 const getSynthSupport = () =>
-  typeof window !== 'undefined' && (isNativePlatform() || 'speechSynthesis' in window);
+  typeof window !== 'undefined' && 'speechSynthesis' in window;
 
 export function mapSpeechLocale(lang?: string): string {
   const code = String(lang || 'en').toLowerCase();
@@ -75,9 +74,6 @@ export function VoiceInput({
   const supported = useSyncExternalStore(emptySubscribe, getSpeechSupport, () => false);
 
   const stopAndAbort = useCallback(() => {
-    if (isNativePlatform()) {
-      void nativeSpeech.stopRecognition();
-    }
     try {
       recognitionRef.current?.abort();
     } catch {
@@ -94,12 +90,6 @@ export function VoiceInput({
   }, [stopAndAbort]);
 
   const stopListening = useCallback(() => {
-    if (isNativePlatform()) {
-      void nativeSpeech.stopRecognition();
-      setPhase('idle');
-      setStatusMessage(null);
-      return;
-    }
     try {
       recognitionRef.current?.stop();
     } catch {
@@ -117,38 +107,6 @@ export function VoiceInput({
     }
 
     const locale = mapSpeechLocale(language);
-
-    // Native Android Capacitor SpeechRecognizer path
-    if (isNativePlatform()) {
-      setStatusMessage(t('voice.listening', { locale, defaultValue: `Listening (${locale})...` }));
-      setPhase('listening');
-      void nativeSpeech.recognizeOnce(locale).then((res) => {
-        if (res.cancelled) {
-          setPhase('idle');
-          setStatusMessage(null);
-          return;
-        }
-        if (res.text) {
-          if (requirePreview) {
-            setDraftTranscript(res.text);
-            setPhase('preview');
-            setStatusMessage(null);
-          } else {
-            onResult(res.text);
-            setPhase('idle');
-            setStatusMessage(null);
-          }
-          return;
-        }
-        const msg = res.denied
-          ? t('voice.permissionDenied', 'Microphone permission was denied. Allow microphone access in Android settings or type instead.')
-          : res.error || t('voice.noSpeech', 'No speech detected. Tap the microphone and speak clearly.');
-        setStatusMessage(msg);
-        onErrorMessage?.(msg);
-        setPhase('idle');
-      });
-      return;
-    }
 
     if (!supported) {
       const msg = t('voice.unsupported', 'Voice input is not supported in this browser. Please type instead.');
@@ -348,18 +306,11 @@ export function SpeakButton({
   const [speaking, setSpeaking] = useState(false);
   const [rate, setRate] = useState(1.0);
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
-  const [nativeLangs, setNativeLangs] = useState<string[]>([]);
   const [warning, setWarning] = useState<string | null>(null);
   const supported = useSyncExternalStore(emptySubscribe, getSynthSupport, () => false);
 
   useEffect(() => {
     if (!supported) return;
-    if (isNativePlatform()) {
-      void nativeSpeech.listSupportedTtsLanguages().then((langs) => setNativeLangs(langs));
-      return () => {
-        void nativeSpeech.stopNativeTts();
-      };
-    }
     const loadVoices = () => setVoices(window.speechSynthesis.getVoices());
     loadVoices();
     window.speechSynthesis.addEventListener('voiceschanged', loadVoices);
@@ -372,45 +323,14 @@ export function SpeakButton({
   if (!supported || !text) return null;
 
   const locale = mapSpeechLocale(language);
-  const prefix = locale.slice(0, 2).toLowerCase();
-  const isNative = isNativePlatform();
-  const matchedVoice = isNative
-    ? null
-    : voices.length > 0
-      ? findMatchingVoice(voices, locale)
-      : null;
-  const nativeSupported =
-    isNative &&
-    (nativeLangs.length === 0 ||
-      nativeLangs.some((l) => l.toLowerCase().replace('_', '-').startsWith(prefix)));
-  const voicesLoaded = isNative ? nativeLangs.length > 0 : voices.length > 0;
-  const missingMatchingVoice = isNative ? voicesLoaded && !nativeSupported : voicesLoaded && !matchedVoice;
+  const matchedVoice = voices.length > 0 ? findMatchingVoice(voices, locale) : null;
+  const voicesLoaded = voices.length > 0;
+  const missingMatchingVoice = voicesLoaded && !matchedVoice;
 
   const toggleSpeak = () => {
     if (speaking) {
-      if (isNative) void nativeSpeech.stopNativeTts();
-      else window.speechSynthesis.cancel();
+      window.speechSynthesis.cancel();
       setSpeaking(false);
-      return;
-    }
-
-    if (isNative) {
-      setWarning(null);
-      setSpeaking(true);
-      void nativeSpeech.speakNative(text, locale, rate).then((res) => {
-        if (!res.ok) {
-          const langLabel = languageName(language);
-          setWarning(
-            res.error === 'unsupported-language'
-              ? t('voice.noMatchingVoice', {
-                  language: langLabel,
-                  defaultValue: `No ${langLabel} voice is installed on this Android device. Install ${langLabel} speech data in Android Settings.`,
-                })
-              : res.error || 'Voice playback failed.'
-          );
-        }
-        setSpeaking(false);
-      });
       return;
     }
 

@@ -70,11 +70,11 @@ export default function SchemesPage() {
         <strong>Verify Officially:</strong> Scheme eligibility, subsidy amounts, and application deadlines change frequently. Always confirm details directly on the official government portal or at your local CSC center.
       </InfoBanner>
 
-      <div className="inline-flex p-1 rounded-xl bg-[#EDF3F2] border border-[#D5E0DE]">
-        <button type="button" onClick={() => setTab('directory')} className={`px-4 py-2 rounded-lg text-xs font-bold cursor-pointer ${tab === 'directory' ? 'bg-[#0E4D5C] text-white' : 'text-[#3B5259]'}`}>
+      <div className="inline-flex p-1 rounded-xl bg-[#EAF1EF] border border-[#CAD8D4]">
+        <button type="button" onClick={() => setTab('directory')} className={`px-4 py-2 rounded-lg text-xs font-bold cursor-pointer ${tab === 'directory' ? 'bg-[#0E4D5C] text-white' : 'text-[#496168]'}`}>
           Curated Directory
         </button>
-        <button type="button" onClick={() => setTab('finder')} className={`px-4 py-2 rounded-lg text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 ${tab === 'finder' ? 'bg-[#0E4D5C] text-white' : 'text-[#3B5259]'}`}>
+        <button type="button" onClick={() => setTab('finder')} className={`px-4 py-2 rounded-lg text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 ${tab === 'finder' ? 'bg-[#0E4D5C] text-white' : 'text-[#496168]'}`}>
           <Sparkles className="w-3.5 h-3.5" /> AI Match Helper
         </button>
       </div>
@@ -114,9 +114,9 @@ export default function SchemesPage() {
                         <span className="text-[10px] text-[#536B72]">Reviewed {new Date(s.lastReviewedAt).toLocaleDateString()}</span>
                       )}
                     </div>
-                    <h2 className="font-bold text-base text-[#0D2026]">{s.name}</h2>
-                    <p className="text-xs text-[#3B5259] leading-relaxed">{s.description}</p>
-                    <div className="p-3 rounded-xl bg-[#F7F9F7] border border-[#E3ECEB] text-xs space-y-1">
+                    <h2 className="font-bold text-base text-[#172D32]">{s.name}</h2>
+                    <p className="text-xs text-[#496168] leading-relaxed">{s.description}</p>
+                    <div className="p-3 rounded-xl bg-[#F3F6F5] border border-[#DCE7E4] text-xs space-y-1">
                       <p><strong>Eligibility:</strong> {s.eligibilitySummary}</p>
                       <p><strong>Benefits:</strong> {s.benefits}</p>
                     </div>
@@ -163,9 +163,9 @@ export default function SchemesPage() {
               {aiSchemes.map((s, idx) => (
                 <DSCard key={idx} className="p-5 space-y-2">
                   <Badge tone="amber">Needs Official Verification</Badge>
-                  <h3 className="font-bold text-base text-[#0D2026]">{s.name}</h3>
-                  <p className="text-xs text-[#3B5259]"><strong>Eligibility:</strong> {s.eligibility}</p>
-                  <p className="text-xs text-[#3B5259]"><strong>Benefits:</strong> {Array.isArray(s.benefits) ? s.benefits.join(', ') : s.benefits}</p>
+                  <h3 className="font-bold text-base text-[#172D32]">{s.name}</h3>
+                  <p className="text-xs text-[#496168]"><strong>Eligibility:</strong> {s.eligibility}</p>
+                  <p className="text-xs text-[#496168]"><strong>Benefits:</strong> {Array.isArray(s.benefits) ? s.benefits.join(', ') : s.benefits}</p>
                   <p className="text-xs text-[#536B72] italic">{s.applicationProcess}</p>
                 </DSCard>
               ))}

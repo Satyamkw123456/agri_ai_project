@@ -1,5 +1,3 @@
-import { isNativePlatform, nativePrefs, nativeSecureStorage } from '@/lib/native/platform';
-
 type TranslatorFn = (key: string, defaultValue: string) => string;
 let registeredTranslator: TranslatorFn | null = null;
 
@@ -41,43 +39,14 @@ export function clearClientSession() {
   localStorage.removeItem('refreshToken');
   localStorage.removeItem('kisanai_history');
   localStorage.removeItem('agro_selected_farm_id');
-  void nativeSecureStorage.remove('accessToken');
-  void nativeSecureStorage.remove('refreshToken');
-  // Purge any legacy plaintext token copies from older builds
-  void nativePrefs.remove('accessToken');
-  void nativePrefs.remove('refreshToken');
 }
 
 export function persistSessionTokens(accessToken: string, refreshToken?: string) {
   if (typeof window === 'undefined') return;
   localStorage.setItem('accessToken', accessToken);
-  if (isNativePlatform()) {
-    // On native Android, persist tokens ONLY in Keystore-backed SecureStorage (not plaintext Preferences)
-    void nativeSecureStorage.set('accessToken', accessToken);
-    if (refreshToken) {
-      localStorage.setItem('refreshToken', refreshToken);
-      void nativeSecureStorage.set('refreshToken', refreshToken);
-    }
-    void nativePrefs.remove('accessToken');
-    void nativePrefs.remove('refreshToken');
-  } else if (refreshToken) {
+  if (refreshToken) {
     localStorage.setItem('refreshToken', refreshToken);
   }
-}
-
-export async function restoreSessionTokensFromNative(): Promise<boolean> {
-  if (typeof window === 'undefined') return false;
-  if (localStorage.getItem('accessToken')) return true;
-  const [at, rt] = await Promise.all([
-    nativeSecureStorage.get('accessToken'),
-    nativeSecureStorage.get('refreshToken'),
-  ]);
-  if (at) {
-    localStorage.setItem('accessToken', at);
-    if (rt) localStorage.setItem('refreshToken', rt);
-    return true;
-  }
-  return false;
 }
 
 export type FriendlyErrorCode =
